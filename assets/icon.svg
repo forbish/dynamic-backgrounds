@@ -13,16 +13,16 @@
       50% { transform: translate(-1px, -5px); }
     }
     @keyframes swell {
-      50% { d: path("M0 33C17 7 40 44 64 21V64H0Z"); }
+      50% { d: path(&quot;M0 33C17 7 40 44 64 21V64H0Z&quot;); }
     }
     @keyframes roll {
-      50% { d: path("M0 27C30 17 39 56 64 29V64H0Z"); }
+      50% { d: path(&quot;M0 27C30 17 39 56 64 29V64H0Z&quot;); }
     }
     @keyframes drift {
-      50% { d: path("M0 46C22 57 39 15 64 35V64H0Z"); }
+      50% { d: path(&quot;M0 46C22 57 39 15 64 35V64H0Z&quot;); }
     }
     @keyframes ebb {
-      50% { d: path("M0 56C24 61 36 28 64 46V64H0Z"); }
+      50% { d: path(&quot;M0 56C24 61 36 28 64 46V64H0Z&quot;); }
     }
   </style>
   <defs>
@@ -34,7 +34,9 @@
       <stop stop-color="#89e5ed"/>
       <stop offset="1" stop-color="#b298ff"/>
     </linearGradient>
-    <clipPath id="tile"><rect width="64" height="64" rx="15"/></clipPath>
+    <clipPath id="tile">
+      <rect width="64" height="64" rx="15"/>
+    </clipPath>
   </defs>
   <g clip-path="url(#tile)">
     <path fill="url(#sky)" d="M0 0h64v64H0z"/>

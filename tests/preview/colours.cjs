@@ -2,7 +2,7 @@ const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const { gallery, open, visit, renderers, exportConfig } = require("./fixture.cjs");
 
-test("Canyon Flow custom elevations round-trip and stay out of preset exports", async t => {
+test("Canyon Flow custom elevations round-trip and stay out of preset exports", async (t) => {
   const page = await gallery(t, "canyon-flow?palette=twilight");
   const palette = page.locator("#control-palette");
   await palette.selectOption("custom");
@@ -15,20 +15,27 @@ test("Canyon Flow custom elevations round-trip and stay out of preset exports", 
   await palette.waitFor({ state: "attached" });
   assert.equal(await page.inputValue("#control-low"), "#07324a");
   assert.equal(await page.inputValue("#control-high"), "#ff8050");
-  assert.deepEqual(await exportConfig(page), {palette:"custom", low:"#07324a", high:"#ff8050", contrast:150});
+  assert.deepEqual(await exportConfig(page), {
+    palette: "custom",
+    low: "#07324a",
+    high: "#ff8050",
+    contrast: 150,
+  });
   await palette.selectOption("aurora");
   assert.ok(await page.locator("#control-low").isHidden());
-  assert.deepEqual(await exportConfig(page), {palette:"aurora", contrast:150});
+  assert.deepEqual(await exportConfig(page), { palette: "aurora", contrast: 150 });
 });
 
-test("Bokeh seeds Custom from the latest preset until a swatch is edited", async t => {
+test("Bokeh seeds Custom from the latest preset until a swatch is edited", async (t) => {
   const page = await gallery(t, "shape-bokeh");
   const palette = page.locator("#control-palette");
   assert.equal(await palette.inputValue(), "original");
   const original = palette.locator('option[value="original"]');
   assert.equal(await original.getAttribute("class"), "palette-stop");
-  assert.equal(await original.evaluate(o => o.style.getPropertyValue("--ramp")),
-    "linear-gradient(120deg,rgb(89,123,173),rgb(255,172,117))");
+  assert.equal(
+    await original.evaluate((o) => o.style.getPropertyValue("--ramp")),
+    "linear-gradient(120deg,rgb(89,123,173),rgb(255,172,117))"
+  );
   await palette.selectOption("custom");
   assert.equal(await page.inputValue("#control-low"), "#597bad");
   await palette.selectOption("aurora");
@@ -43,7 +50,7 @@ test("Bokeh seeds Custom from the latest preset until a swatch is edited", async
   assert.equal(await page.inputValue("#control-high"), "#cfff8a");
 });
 
-test("each wallpaper exports custom colours and contrast and resets to its original palette", async t => {
+test("each wallpaper exports custom colours and contrast and resets to its original palette", async (t) => {
   const page = await open(t);
   for (const name of renderers) {
     await visit(page, name);
@@ -51,13 +58,19 @@ test("each wallpaper exports custom colours and contrast and resets to its origi
     const hex = page.locator(".swatch input[type=text]");
     await hex.first().fill("#0044cc");
     await hex.last().fill("ffc010");
-    assert.match(await page.locator('#control-palette option[value="custom"]').getAttribute("style"),
-      /#0044cc,#ffc010/, name);
+    assert.match(
+      await page.locator('#control-palette option[value="custom"]').getAttribute("style"),
+      /#0044cc,#ffc010/,
+      name
+    );
     await page.locator(".swatch button").first().click();
     await page.fill("#control-contrast", "165");
     await page.click("#colour-done");
-    assert.deepEqual(await exportConfig(page),
-      { palette: "custom", low: "#0044cc", high: "#ffc010", contrast: 165 }, name);
+    assert.deepEqual(
+      await exportConfig(page),
+      { palette: "custom", low: "#0044cc", high: "#ffc010", contrast: 165 },
+      name
+    );
     await page.click("#reset");
     assert.ok(await page.locator("#control-low").isHidden(), name);
     if (name === "shape-bokeh") {
@@ -69,9 +82,11 @@ test("each wallpaper exports custom colours and contrast and resets to its origi
   }
 });
 
-test("glass colour picker previews, cancels and saves hex colours", async t => {
-  const page = await gallery(t, "shape-bokeh?palette=custom&low=%23ff0000", {viewport: {width: 320, height: 480}});
-  const pick = page.getByRole("button", {name:"Pick Colour A"});
+test("glass colour picker previews, cancels and saves hex colours", async (t) => {
+  const page = await gallery(t, "shape-bokeh?palette=custom&low=%23ff0000", {
+    viewport: { width: 320, height: 480 },
+  });
+  const pick = page.getByRole("button", { name: "Pick Colour A" });
   await pick.click();
   await page.fill("#pick-hue", "120");
   assert.equal(await page.inputValue("#control-low"), "#00ff00");
@@ -84,9 +99,9 @@ test("glass colour picker previews, cancels and saves hex colours", async t => {
   assert.match(page.url(), /low=%230000ff/);
 });
 
-test("picker hex is exact and cancelling restores palette-wide contrast", async t => {
+test("picker hex is exact and cancelling restores palette-wide contrast", async (t) => {
   const page = await gallery(t, "shape-bokeh?palette=custom&contrast=135");
-  const pick = page.getByRole("button", {name:"Pick Colour A"});
+  const pick = page.getByRole("button", { name: "Pick Colour A" });
   await pick.click();
   await page.fill("#colour-code", "12AbCd");
   await page.fill("#control-contrast", "180");
@@ -100,16 +115,40 @@ test("picker hex is exact and cancelling restores palette-wide contrast", async 
   assert.match(page.url(), /low=%2312abcd/);
 });
 
-test("all renderers share palette options and export the selected preset", async t => {
+test("all renderers share palette options and export the selected preset", async (t) => {
   const page = await open(t);
-  const presets = ["original", "paper", "spectrum", "estuary", "canyon", "twilight", "alpine",
-    "aurora", "magma", "lagoon", "rose", "custom"];
+  const presets = [
+    "original",
+    "paper",
+    "spectrum",
+    "estuary",
+    "canyon",
+    "twilight",
+    "alpine",
+    "aurora",
+    "magma",
+    "lagoon",
+    "rose",
+    "custom",
+  ];
   for (const name of renderers) {
     await visit(page, name);
     await page.waitForSelector("#control-palette");
-    assert.deepEqual(await page.locator("#control-palette option").evaluateAll(opts => opts.map(o => o.value)), presets);
-    assert.deepEqual(await page.locator("#control-palette option.palette-stop").evaluateAll(opts =>
-      opts.filter(o => o.style.getPropertyValue("--ramp").startsWith("linear-gradient(")).map(o => o.value)), presets, name);
+    assert.deepEqual(
+      await page.locator("#control-palette option").evaluateAll((opts) => opts.map((o) => o.value)),
+      presets
+    );
+    assert.deepEqual(
+      await page
+        .locator("#control-palette option.palette-stop")
+        .evaluateAll((opts) =>
+          opts
+            .filter((o) => o.style.getPropertyValue("--ramp").startsWith("linear-gradient("))
+            .map((o) => o.value)
+        ),
+      presets,
+      name
+    );
     await page.selectOption("#control-palette", "aurora");
     await page.click("#export");
     assert.match(await page.inputValue("#snippet"), /"palette":"aurora"/);
@@ -117,7 +156,7 @@ test("all renderers share palette options and export the selected preset", async
   }
 });
 
-test("version, themed previews and edited presets follow the selected renderer", async t => {
+test("version, themed previews and edited presets follow the selected renderer", async (t) => {
   const page = await gallery(t, "shape-canvas?theme=light");
   const swatch = page.locator('#control-palette option[value="original"]');
   const light = await swatch.getAttribute("style");

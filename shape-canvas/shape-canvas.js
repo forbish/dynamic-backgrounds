@@ -29,8 +29,11 @@ SOFTWARE.
   const inGallery = parent !== window && query.has("preview");
   let initialConfig;
   if (paper.dataset.config) {
-    try { initialConfig = JSON.parse(paper.dataset.config); }
-    catch (error) { console.warn("Invalid Shape Canvas configuration.", error); }
+    try {
+      initialConfig = JSON.parse(paper.dataset.config);
+    } catch (error) {
+      console.warn("Invalid Shape Canvas configuration.", error);
+    }
   }
   const startSeed = inGallery && query.has("seed") ? Number(query.get("seed")) : initialConfig?.seed;
   const seeded = Number.isInteger(startSeed) && startSeed >= 0 && startSeed <= 0xffffffff;
@@ -39,61 +42,85 @@ SOFTWARE.
   function unitRandom() {
     if (!seeded) return Math.random();
     state = (state + 0x6d2b79f5) | 0;
-    let n = Math.imul(state ^ state >>> 15, state | 1);
-    n ^= n + Math.imul(n ^ n >>> 7, n | 61);
-    return ((n ^ n >>> 14) >>> 0) / 4294967296;
+    let n = Math.imul(state ^ (state >>> 15), state | 1);
+    n ^= n + Math.imul(n ^ (n >>> 7), n | 61);
+    return ((n ^ (n >>> 14)) >>> 0) / 4294967296;
   }
 
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   const random = (a, b) => a + unitRandom() * (b - a);
-  const defaultCurved = paper.dataset.style === "contours" ||
+  const defaultCurved =
+    paper.dataset.style === "contours" ||
     (paper.hasAttribute("data-standalone") && new URLSearchParams(location.search).get("curved") === "1");
   let curved = defaultCurved;
   const canvas = document.createElement("canvas");
   const gl = canvas.getContext("webgl", {
-    alpha: false, antialias: false, depth: false, stencil: false,
-    powerPreference: "low-power"
+    alpha: false,
+    antialias: false,
+    depth: false,
+    stencil: false,
+    powerPreference: "low-power",
   });
 
   // Each impression needs four fragment uniform vectors, plus three shared by the pass.
   const extended = gl && gl.getParameter(gl.MAX_FRAGMENT_UNIFORM_VECTORS) >= 4 * 30 + 3;
   const palettes = {
-    original: "Original", paper: "Paper", spectrum: "Spectrum", estuary: "Estuary", canyon: "Canyon", twilight: "Twilight", alpine: "Alpine",
-    aurora: "Aurora", magma: "Magma", lagoon: "Lagoon", rose: "Rose", custom: "Custom"
+    original: "Original",
+    paper: "Paper",
+    spectrum: "Spectrum",
+    estuary: "Estuary",
+    canyon: "Canyon",
+    twilight: "Twilight",
+    alpine: "Alpine",
+    aurora: "Aurora",
+    magma: "Magma",
+    lagoon: "Lagoon",
+    rose: "Rose",
+    custom: "Custom",
   };
   // Five stops per palette, from low to high.
   const ramps = {
-    paper: [.10,.13,.18, .21,.20,.21, .54,.55,.58, .82,.84,.87, .96,.92,.89],
-    spectrum: [.38,.19,.94, .05,.65,.99, .1,.84,.56, 1,.78,.1, .98,.19,.38],
-    estuary: [.12,.33,.43, .27,.63,.65, .69,.82,.69, .96,.86,.65, .86,.46,.32],
-    canyon: [.28,.16,.28, .61,.25,.27, .86,.46,.29, .98,.72,.45, 1,.92,.71],
-    twilight: [.14,.15,.37, .27,.36,.64, .57,.53,.8, .89,.66,.8, 1,.86,.72],
-    alpine: [.04,.19,.23, .12,.39,.33, .47,.65,.4, .79,.82,.63, .96,.99,1],
-    aurora: [.11,.04,.29, .32,.14,.62, .1,.46,.74, .05,.83,.68, .81,1,.54],
-    magma: [.09,.04,.15, .38,.06,.25, .8,.09,.14, 1,.47,.04, 1,.94,.39],
-    lagoon: [.01,.12,.32, .02,.36,.62, .03,.69,.78, .45,.9,.8, 1,.94,.74],
-    rose: [.22,.09,.29, .5,.17,.42, .81,.36,.53, .99,.66,.64, 1,.91,.78]
+    paper: [0.1, 0.13, 0.18, 0.21, 0.2, 0.21, 0.54, 0.55, 0.58, 0.82, 0.84, 0.87, 0.96, 0.92, 0.89],
+    spectrum: [0.38, 0.19, 0.94, 0.05, 0.65, 0.99, 0.1, 0.84, 0.56, 1, 0.78, 0.1, 0.98, 0.19, 0.38],
+    estuary: [0.12, 0.33, 0.43, 0.27, 0.63, 0.65, 0.69, 0.82, 0.69, 0.96, 0.86, 0.65, 0.86, 0.46, 0.32],
+    canyon: [0.28, 0.16, 0.28, 0.61, 0.25, 0.27, 0.86, 0.46, 0.29, 0.98, 0.72, 0.45, 1, 0.92, 0.71],
+    twilight: [0.14, 0.15, 0.37, 0.27, 0.36, 0.64, 0.57, 0.53, 0.8, 0.89, 0.66, 0.8, 1, 0.86, 0.72],
+    alpine: [0.04, 0.19, 0.23, 0.12, 0.39, 0.33, 0.47, 0.65, 0.4, 0.79, 0.82, 0.63, 0.96, 0.99, 1],
+    aurora: [0.11, 0.04, 0.29, 0.32, 0.14, 0.62, 0.1, 0.46, 0.74, 0.05, 0.83, 0.68, 0.81, 1, 0.54],
+    magma: [0.09, 0.04, 0.15, 0.38, 0.06, 0.25, 0.8, 0.09, 0.14, 1, 0.47, 0.04, 1, 0.94, 0.39],
+    lagoon: [0.01, 0.12, 0.32, 0.02, 0.36, 0.62, 0.03, 0.69, 0.78, 0.45, 0.9, 0.8, 1, 0.94, 0.74],
+    rose: [0.22, 0.09, 0.29, 0.5, 0.17, 0.42, 0.81, 0.36, 0.53, 0.99, 0.66, 0.64, 1, 0.91, 0.78],
   };
-  const originalPreview = [209,213,221, 239,234,231, 244,235,227].map(n => n / 255);
-  const darkPreview = [23,31,43, 35,39,47, 53,50,53].map(n => n / 255);
+  const originalPreview = [209, 213, 221, 239, 234, 231, 244, 235, 227].map((n) => n / 255);
+  const darkPreview = [23, 31, 43, 35, 39, 47, 53, 50, 53].map((n) => n / 255);
   const ranges = {
-    palette: { label: "Palette", options: palettes, darkPreview, ramps: { original: originalPreview, ...ramps }, value: "original" },
+    palette: {
+      label: "Palette",
+      options: palettes,
+      darkPreview,
+      ramps: { original: originalPreview, ...ramps },
+      value: "original",
+    },
     low: { label: "Cool tint", type: "color", value: "#597bad", when: { palette: ["custom"] } },
     high: { label: "Warm tint", type: "color", value: "#ffac75", when: { palette: ["custom"] } },
     contrast: { label: "Contrast", min: 0, max: 200, step: 5, value: 100, unit: "%" },
     tension: { label: "Tension", min: 1, max: 300, step: 1, value: [1, 40], unit: "%" },
-    depth:   { label: "Depth", min: 0, max: 400, step: 5, value: [0, 400], unit: "%" },
+    depth: { label: "Depth", min: 0, max: 400, step: 5, value: [0, 400], unit: "%" },
     feather: { label: "Feather", min: 0, max: 100, step: 1, value: [20, 65], unit: "%" },
-    scale:   { label: "Scale", min: 15, max: 350, step: 5, value: [15, 350], unit: "%" },
-    speed:   { label: "Speed", min: 10, max: 300, step: 5, value: [10, 300], unit: "%" },
+    scale: { label: "Scale", min: 15, max: 350, step: 5, value: [15, 350], unit: "%" },
+    speed: { label: "Speed", min: 10, max: 300, step: 5, value: [10, 300], unit: "%" },
     drift: { label: "Drift rate", min: 0, max: 500, step: 5, value: 100, unit: "%" },
-    colour:  { label: "Wash strength", min: 0, max: 180, step: 5, value: [65, 105], unit: "%" },
+    colour: { label: "Wash strength", min: 0, max: 180, step: 5, value: [65, 105], unit: "%" },
     overlap: { label: "Overlap", min: 0, max: 100, step: 1, value: 50, unit: "%" },
-    count:   { label: "Impressions", min: 1, max: extended ? 30 : 24, step: 1, value: 24 },
-    wide:    { label: "Wide folds", min: 0, max: extended ? 12 : 6, step: 1, value: 6 }
+    count: { label: "Impressions", min: 1, max: extended ? 30 : 24, step: 1, value: 24 },
+    wide: { label: "Wide folds", min: 0, max: extended ? 12 : 6, step: 1, value: 6 },
   };
   const sampleRange = ([low, high], t) => low + (high - low) * t;
-  const rgb = hex => hex.slice(1).match(/../g).map(pair => parseInt(pair, 16) / 255);
+  const rgb = (hex) =>
+    hex
+      .slice(1)
+      .match(/../g)
+      .map((pair) => parseInt(pair, 16) / 255);
   function paperTints() {
     const stops = ramps[settings.palette];
     return stops ? [stops.slice(0, 3), stops.slice(-3)] : [rgb(settings.low), rgb(settings.high)];
@@ -107,19 +134,20 @@ SOFTWARE.
   const profiles = new Float32Array(limit * 4);
   const faces = new Float32Array(limit * 4);
   const details = new Float32Array(limit * 4);
-  const direction = () => unitRandom() < .5 ? -1 : 1;
+  const direction = () => (unitRandom() < 0.5 ? -1 : 1);
   let width, height, diagonal;
 
   // Larger tips mirror their lower half to fit the same three plane uniforms.
   function makeVertex() {
-    const count = unitRandom() < .7 ? 3 : unitRandom() < .5 ? 4 : 5;
+    const count = unitRandom() < 0.7 ? 3 : unitRandom() < 0.5 ? 4 : 5;
     const a = random(78, 154);
     const b = random(Math.max(78, 206 - a), Math.min(154, 282 - a));
-    const lengths = [random(.33, .59), random(.64, .94), random(1.03, 1.33)];
-    if (unitRandom() < .5) lengths.reverse();
-    const width = random(.55, 1.1), height = random(.56, 1.15);
+    const lengths = [random(0.33, 0.59), random(0.64, 0.94), random(1.03, 1.33)];
+    if (unitRandom() < 0.5) lengths.reverse();
+    const width = random(0.55, 1.1),
+      height = random(0.56, 1.15);
     const rays = Array.from({ length: count }, (_, i) => {
-      const theta = count === 3 ? [0, a, a + b][i] * Math.PI / 180 : i * 2 * Math.PI / count;
+      const theta = count === 3 ? ([0, a, a + b][i] * Math.PI) / 180 : (i * 2 * Math.PI) / count;
       const x = (count === 3 ? lengths[i] : width) * Math.cos(theta);
       const y = (count === 3 ? lengths[i] : height) * Math.sin(theta);
       return { angle: Math.atan2(y, x), length: Math.hypot(x, y), x, y };
@@ -134,27 +162,27 @@ SOFTWARE.
   }
 
   const features = [
-    { name: "line",   parameter: () => random(.25, .82) },
-    { name: "arc",    parameter: () => random(.75, 2.4) },
-    { name: "bend",   parameter: () => random(.5, 2.15) },
-    { name: "corner", parameter: () => random(.27, 1.85) },
+    { name: "line", parameter: () => random(0.25, 0.82) },
+    { name: "arc", parameter: () => random(0.75, 2.4) },
+    { name: "bend", parameter: () => random(0.5, 2.15) },
+    { name: "corner", parameter: () => random(0.27, 1.85) },
     { name: "vertex", parameter: () => 0 },
-    { name: "fork",   parameter: () => direction() * random(.85, 1.8) },
-    { name: "cove",   parameter: () => random(.85, 2.3) },
-    { name: "trapezium", parameter: () => random(.19, .46) },
-    { name: "circle", parameter: () => random(.36, .65) }
+    { name: "fork", parameter: () => direction() * random(0.85, 1.8) },
+    { name: "cove", parameter: () => random(0.85, 2.3) },
+    { name: "trapezium", parameter: () => random(0.19, 0.46) },
+    { name: "circle", parameter: () => random(0.36, 0.65) },
   ];
 
   const shapes = ["line", "corner", "vertex", "trapezium"];
-  const isFold = name => name === "line" || name === "corner";
+  const isFold = (name) => name === "line" || name === "corner";
 
   function outline(name) {
-    const kind = features.findIndex(feature => feature.name === name);
+    const kind = features.findIndex((feature) => feature.name === name);
     return { kind, name, parameter: features[kind].parameter() };
   }
 
   function curvedOutline(name) {
-    if (name === "line") return outline(unitRandom() < .5 ? "arc" : "bend");
+    if (name === "line") return outline(unitRandom() < 0.5 ? "arc" : "bend");
     if (name === "trapezium") return outline("circle");
     return outline(name === "corner" ? "cove" : "fork");
   }
@@ -163,7 +191,8 @@ SOFTWARE.
 
   // Prefer an underrepresented size, especially with just a few wide folds.
   function sampleSize(group) {
-    let best, distance = -1;
+    let best,
+      distance = -1;
     for (let i = 0; i < 5; i++) {
       const candidate = unitRandom();
       const gap = group.reduce((d, mark) => Math.min(d, Math.abs(candidate - mark.size)), 1);
@@ -177,35 +206,43 @@ SOFTWARE.
 
   function chooseFamily(pool, group) {
     // Prefer underrepresented families without forcing a repeating order.
-    const counts = Object.fromEntries(pool.map(type => [type, 0]));
+    const counts = Object.fromEntries(pool.map((type) => [type, 0]));
     for (const mark of group) if (Object.hasOwn(counts, mark.name)) counts[mark.name]++;
     const least = Math.min(...Object.values(counts));
-    const candidates = pool.filter(type => counts[type] === least || unitRandom() < .25);
+    const candidates = pool.filter((type) => counts[type] === least || unitRandom() < 0.25);
     return candidates[Math.floor(random(0, candidates.length))];
   }
 
   function makeFace(straight) {
     const kind = Math.floor(random(0, 5)); // square, rectangle, parallelogram, rhombus, trapezium
-    const base = random(.37, .67);
-    const skew = kind < 2 ? 0 : random(.11, .38) * direction();
+    const base = random(0.37, 0.67);
+    const skew = kind < 2 ? 0 : random(0.11, 0.38) * direction();
     let height;
     if (kind === 0) height = base;
-    else if (kind === 3) height = Math.sqrt(base * base - skew * skew / 4);
-    else height = random(.26, .61);
+    else if (kind === 3) height = Math.sqrt(base * base - (skew * skew) / 4);
+    else height = random(0.26, 0.61);
     if (kind !== 4) straight.parameter = base;
     const round = Math.floor(random(0, 3)); // circle, ellipse, rounded rectangle
-    return { base, height, skew, tiltX: random(-.13, .13), tiltY: random(-.13, .13),
-      aspect: round ? random(.48, .88) : 1, radius: round === 2 ? random(.18, .65) : 1 };
+    return {
+      base,
+      height,
+      skew,
+      tiltX: random(-0.13, 0.13),
+      tiltY: random(-0.13, 0.13),
+      aspect: round ? random(0.48, 0.88) : 1,
+      radius: round === 2 ? random(0.18, 0.65) : 1,
+    };
   }
 
   function createMark(wide, choices = enabled) {
     const folds = choices.filter(isFold);
     const wideCount = marks.reduce((n, m) => n + Number(m.wide), 0);
     wide = wide && folds.length > 0 && wideCount < settings.wide;
-    const group = marks.filter(m => m.wide === wide);
+    const group = marks.filter((m) => m.wide === wide);
     const name = chooseFamily(wide ? folds : choices, group);
     const vertex = name === "vertex" ? makeVertex() : null;
-    const straight = outline(name), curved = curvedOutline(name);
+    const straight = outline(name),
+      curved = curvedOutline(name);
     const face = name === "trapezium" ? makeFace(straight) : null;
     const duration = wide ? random(39, 68) : random(22, 55);
     const heading = random(0, 2 * Math.PI);
@@ -213,30 +250,42 @@ SOFTWARE.
     return {
       // Both outlines use the same pose, pressure, age and vertex geometry.
       // Switching the entire sheet is reversible, even on a paused frame.
-      name, vertex, face, wide, straight, curved,
-      age: 0, duration, peak: random(.25, .73),
-      x: wide ? random(.2, .8) : unitRandom(),
-      y: wide ? random(.2, .8) : unitRandom(),
-      dx: travel * Math.cos(heading), dy: travel * Math.sin(heading),
+      name,
+      vertex,
+      face,
+      wide,
+      straight,
+      curved,
+      age: 0,
+      duration,
+      peak: random(0.25, 0.73),
+      x: wide ? random(0.2, 0.8) : unitRandom(),
+      y: wide ? random(0.2, 0.8) : unitRandom(),
+      dx: travel * Math.cos(heading),
+      dy: travel * Math.sin(heading),
       bend: random(-1.1, 1.1),
       angle: random(0, 2 * Math.PI),
-      turn: direction() * duration * random(.009, .039) * (wide ? .5 : 1),
+      turn: direction() * duration * random(0.009, 0.039) * (wide ? 0.5 : 1),
       // Draw stable samples once, so dragging either bound remaps the same
       // scene. Wide and local spans overlap at the default scale range.
-      size: sampleSize(group), depth: unitRandom(), pace: unitRandom(),
-      span: wide ? .82 : 425,
-      zoom: direction() * random(.32, .78),
+      size: sampleSize(group),
+      depth: unitRandom(),
+      pace: unitRandom(),
+      span: wide ? 0.82 : 425,
+      zoom: direction() * random(0.32, 0.78),
       lift: vertex ? random(10.5, 15) : wide ? random(7, 12) : random(5.5, 13),
       breadth: wide ? random(155, 320) : random(75, 200),
       tightness: random(2, 12),
-      feather: unitRandom(), rise: random(.32, .9), release: random(.32, .9)
+      feather: unitRandom(),
+      rise: random(0.32, 0.9),
+      release: random(0.32, 0.9),
     };
   }
 
   function fill(initial) {
     while (marks.length < settings.count && enabled.length) {
       const mark = createMark(true);
-      if (initial) mark.age = marks.length ? random(.12, .88) : mark.peak + random(-.15, .15);
+      if (initial) mark.age = marks.length ? random(0.12, 0.88) : mark.peak + random(-0.15, 0.15);
       marks.push(mark);
     }
   }
@@ -248,20 +297,21 @@ SOFTWARE.
   // The lamp travels between random points in the footprint of the sheet.
   // Its height is in the same distance units as the contact geometry.
   function lampTarget(angle) {
-    const radius = random(.31, .48);
+    const radius = random(0.31, 0.48);
     return {
-      angle, strength: random(.90, 1.08),
-      x: .5 + radius * Math.cos(angle),
-      y: .5 + radius * Math.sin(angle),
-      z: random(245, 490)
+      angle,
+      strength: random(0.9, 1.08),
+      x: 0.5 + radius * Math.cos(angle),
+      y: 0.5 + radius * Math.sin(angle),
+      z: random(245, 490),
     };
   }
 
-  const smooth = t => t * t * (3 - 2 * t);
+  const smooth = (t) => t * t * (3 - 2 * t);
   let from = lampTarget(random(0, 2 * Math.PI));
-  let to = lampTarget(from.angle + direction() * random(.9, 2.6));
+  let to = lampTarget(from.angle + direction() * random(0.9, 2.6));
   let leg = random(29, 57);
-  let progress = random(.1, .9);
+  let progress = random(0.1, 0.9);
   const light = new Float32Array(3);
   let strength;
 
@@ -269,7 +319,8 @@ SOFTWARE.
   // when a target is reached, never for a redraw of a paused frame.
   const paths = [];
   function drift(target, min, max, value = new Float32Array(1)) {
-    let a = target(), b = target();
+    let a = target(),
+      b = target();
     let duration = random(min, max);
     let time = random(0, duration);
     function move(dt) {
@@ -290,29 +341,42 @@ SOFTWARE.
 
   const tension = drift(() => [unitRandom()], 37, 79);
   const colour = drift(() => [unitRandom()], 32, 71);
-  const patches = [[.21, .27, .29, .35], [.64, .83, .19, .26],
-                   [.83, .53, .23, .44], [.24, .85, .24, .22]];
+  const patches = [
+    [0.21, 0.27, 0.29, 0.35],
+    [0.64, 0.83, 0.19, 0.26],
+    [0.83, 0.53, 0.23, 0.44],
+    [0.24, 0.85, 0.24, 0.22],
+  ];
   const washData = new Float32Array(patches.length * 4);
-  patches.forEach(([x, y, rx, ry], i) => drift(() => [
-    x + random(-.15, .15), y + random(-.15, .15),
-    rx * random(.75, 1.28), ry * random(.75, 1.28)
-  ], 39, 91, washData.subarray(i * 4, i * 4 + 4)));
+  patches.forEach(([x, y, rx, ry], i) =>
+    drift(
+      () => [
+        x + random(-0.15, 0.15),
+        y + random(-0.15, 0.15),
+        rx * random(0.75, 1.28),
+        ry * random(0.75, 1.28),
+      ],
+      39,
+      91,
+      washData.subarray(i * 4, i * 4 + 4)
+    )
+  );
 
   function advance(dt) {
     initialMarkState = undefined;
-    const elapsed = dt * sampleRange(settings.speed, .5) / 100;
-    const driftStep = elapsed * settings.drift / 100;
+    const elapsed = (dt * sampleRange(settings.speed, 0.5)) / 100;
+    const driftStep = (elapsed * settings.drift) / 100;
     if (driftStep) for (const move of paths) move(driftStep);
     progress += elapsed / leg;
     if (progress >= 1) {
       from = to;
-      to = lampTarget(from.angle + direction() * random(.9, 2.6));
+      to = lampTarget(from.angle + direction() * random(0.9, 2.6));
       leg = random(29, 57);
       progress = 0;
     }
     for (let i = marks.length - 1; i >= 0; i--) {
       const mark = marks[i];
-      mark.age += dt * sampleRange(settings.speed, mark.pace) / (100 * mark.duration);
+      mark.age += (dt * sampleRange(settings.speed, mark.pace)) / (100 * mark.duration);
       if (mark.age >= 1) marks.splice(i, 1);
     }
 
@@ -372,14 +436,15 @@ SOFTWARE.
       const across = t * t * m.bend;
       const angle = m.angle + m.turn * t;
       const zoom = Math.exp(m.zoom * t);
-      const scale = zoom * sampleRange(settings.scale, m.size) / 100;
+      const scale = (zoom * sampleRange(settings.scale, m.size)) / 100;
       const span = m.span * (m.wide ? diagonal : 1) * scale;
       const k = i * 4;
       positions[k] = m.x * width + m.dx * t - m.dy * across;
       positions[k + 1] = m.y * height + m.dy * t + m.dx * across;
       positions[k + 2] = Math.cos(angle);
       positions[k + 3] = Math.sin(angle);
-      profiles[k] = Math.min(15, m.lift * Math.sqrt(zoom)) * pressure * sampleRange(settings.depth, m.depth) / 100;
+      profiles[k] =
+        (Math.min(15, m.lift * Math.sqrt(zoom)) * pressure * sampleRange(settings.depth, m.depth)) / 100;
       profiles[k + 1] = span;
       if (!m.face && !m.vertex) details[k] = m.breadth * scale;
     });
@@ -412,7 +477,9 @@ SOFTWARE.
     }
   `;
 
-  const contacts = common + `
+  const contacts =
+    common +
+    `
     uniform float overlap;
     uniform vec4 placement[${limit}];
     uniform vec4 profile[${limit}];
@@ -510,7 +577,9 @@ SOFTWARE.
     }
   `;
 
-  const reduce = common + `
+  const reduce =
+    common +
+    `
     uniform sampler2D source;
     uniform vec2 delta;
     void main() {
@@ -524,7 +593,9 @@ SOFTWARE.
     }
   `;
 
-  const relax = common + `
+  const relax =
+    common +
+    `
     uniform sampler2D source;
     uniform sampler2D obstacles;
     uniform vec3 stepData; // neighbour offsets and sag for this pass
@@ -546,7 +617,9 @@ SOFTWARE.
     }
   `;
 
-  const lighting = common + `
+  const lighting =
+    common +
+    `
     uniform sampler2D source;
     uniform vec3 lamp;
     uniform vec4 tintA, tintB;
@@ -697,8 +770,10 @@ SOFTWARE.
     // overscan grid for very thin windows and small WebGL devices.
     const gridLimit = Math.min(gl.getParameter(gl.MAX_TEXTURE_SIZE), 4096);
     let pitch;
-    const levels = [4, 10, 24].map(steps => ({
-      steps, read: target(), write: target()
+    const levels = [4, 10, 24].map((steps) => ({
+      steps,
+      read: target(),
+      write: target(),
     }));
     const fine = levels[0];
 
@@ -717,9 +792,10 @@ SOFTWARE.
 
     function resize() {
       const block = 2 ** (levels.length - 1);
-      pitch = Math.max(1.8 / (1 - .15 * quality), (Math.max(width, height) + 240) / (gridLimit - block));
-      const cells = size => block * Math.ceil((size + 240) / (pitch * block));
-      const w = cells(width), h = cells(height);
+      pitch = Math.max(1.8 / (1 - 0.15 * quality), (Math.max(width, height) + 240) / (gridLimit - block));
+      const cells = (size) => block * Math.ceil((size + 240) / (pitch * block));
+      const w = cells(width),
+        h = cells(height);
       if (fine.w === w && fine.h === h) return false;
       levels.forEach((level, index) => {
         level.w = w >> index;
@@ -758,14 +834,15 @@ SOFTWARE.
 
       gl.useProgram(shrink.id);
       for (let i = 1; i < levels.length; i++) {
-        const level = levels[i], prev = levels[i - 1];
+        const level = levels[i],
+          prev = levels[i - 1];
         gl.viewport(0, 0, level.w, level.h);
-        gl.uniform2f(shrink.delta, .8 / prev.w, .8 / prev.h);
+        gl.uniform2f(shrink.delta, 0.8 / prev.w, 0.8 / prev.h);
         render(level.read.buffer, prev.read);
       }
 
       gl.useProgram(solve.id);
-      const load = .000068 * 100 / sampleRange(settings.tension, tension[0]);
+      const load = (0.000068 * 100) / sampleRange(settings.tension, tension[0]);
       let previous = levels[levels.length - 1].read;
       for (let i = levels.length - 1; i >= 0; i--) {
         const level = levels[i];
@@ -782,8 +859,8 @@ SOFTWARE.
         const cell = pitch * 2 ** i;
         for (let step = 0; step < level.steps; step++) {
           // Widen then narrow the search without snapping to a new grid.
-          const radius = Math.min(step, level.steps - 1 - step) + .5;
-          const sag = load * (radius ** 2 + .25) * cell ** 2;
+          const radius = Math.min(step, level.steps - 1 - step) + 0.5;
+          const sag = load * (radius ** 2 + 0.25) * cell ** 2;
           gl.uniform3f(solve.stepData, radius / level.w, radius / level.h, sag);
           render(level.write.buffer, previous);
           if (refine && step === 0) gl.uniform1i(solve.obstacles, 0);
@@ -830,20 +907,21 @@ SOFTWARE.
       const el = paper.children[i];
       const k = i * 4;
       const angle = Math.atan2(positions[k + 3], positions[k + 2]);
-      const lx = light[0] - positions[k], ly = light[1] - positions[k + 1];
+      const lx = light[0] - positions[k],
+        ly = light[1] - positions[k + 1];
       const azimuth = Math.atan2(ly, lx) - angle - (mark.name === "corner" ? Math.PI / 4 : 0);
-      const offset = strength * 20 * Math.hypot(lx, ly) / Math.hypot(lx, ly, light[2]);
+      const offset = (strength * 20 * Math.hypot(lx, ly)) / Math.hypot(lx, ly, light[2]);
       // Limit the raster size of the masked CSS layers for long folds.
       const span = Math.min(600, mark.span * (mark.wide ? diagonal : 1));
       const scale = profiles[k + 1] / span;
       el.className = "imprint " + (curved ? mark.curved : mark.straight).name;
-      el.style.width = 200 * span / width + "%";
-      el.style.left = 100 * positions[k] / width + "%";
-      el.style.top = 100 * positions[k + 1] / height + "%";
-      el.style.opacity = Math.min(.95, profiles[k] / 11);
+      el.style.width = (200 * span) / width + "%";
+      el.style.left = (100 * positions[k]) / width + "%";
+      el.style.top = (100 * positions[k + 1]) / height + "%";
+      el.style.opacity = Math.min(0.95, profiles[k] / 11);
       el.style.transform = `translate(-50%, -50%) rotate(${angle}rad) scale(${scale})`;
 
-      el.style.setProperty("--blur", (12 + 32 * details[k + 2]) + "px");
+      el.style.setProperty("--blur", 12 + 32 * details[k + 2] + "px");
       if (mark.face) {
         const face = mark.face;
         const a = 50 * mark.straight.parameter;
@@ -854,17 +932,20 @@ SOFTWARE.
         el.style.setProperty("--diameter", size + "%");
         el.style.setProperty("--minor", size * face.aspect + "%");
         el.style.setProperty("--round", 50 * face.radius + "%");
-        el.style.setProperty("--polygon", `polygon(${x-a}% ${50-y}%, ${x+a}% ${50-y}%, ${50+b}% ${50+y}%, ${50-b}% ${50+y}%)`);
+        el.style.setProperty(
+          "--polygon",
+          `polygon(${x - a}% ${50 - y}%, ${x + a}% ${50 - y}%, ${50 + b}% ${50 + y}%, ${50 - b}% ${50 + y}%)`
+        );
       }
       if (mark.vertex) {
         while (el.childElementCount > mark.vertex.rays.length) el.lastElementChild.remove();
         mark.vertex.rays.forEach((ray, j) => {
           if (!el.children[j]) el.append(document.createElement("span"));
           const arm = el.children[j];
-          const strength = Math.sin(azimuth - ray.angle) * offset / 20;
+          const strength = (Math.sin(azimuth - ray.angle) * offset) / 20;
           arm.style.width = 50 * ray.length + "%";
           arm.style.transform = `rotate(${ray.angle}rad)`;
-          arm.style.opacity = .2 + .8 * Math.abs(strength);
+          arm.style.opacity = 0.2 + 0.8 * Math.abs(strength);
           arm.style.setProperty("--top", strength < 0 ? "var(--light)" : "var(--shade)");
           arm.style.setProperty("--bottom", strength < 0 ? "var(--shade)" : "var(--light)");
         });
@@ -880,7 +961,10 @@ SOFTWARE.
   // Measure delivered frames after throttling. Ignore isolated stalls and allow
   // normal frame quantization on displays that don't divide evenly into our cap.
   let frameBudget = 0;
-  let quality = 0, windowMs = 0, samples = 0, healthy = 0;
+  let quality = 0,
+    windowMs = 0,
+    samples = 0,
+    healthy = 0;
   function adjustResolution(ms) {
     windowMs += Math.min(ms, 150);
     samples++;
@@ -900,8 +984,8 @@ SOFTWARE.
     // Carry fractional refresh intervals so 30 Hz can deliver 24 fps.
     const interval = 1000 / 24;
     const budget = now - last + frameBudget;
-    if (budget < interval - .25) return;
-    frameBudget = Math.max(0, Math.min(interval - .5, budget - interval));
+    if (budget < interval - 0.25) return;
+    frameBudget = Math.max(0, Math.min(interval - 0.5, budget - interval));
     advance(Math.min(now - last, 100) / 1000);
     const resizeFrame = draw !== drawCSS && adjustResolution(now - last);
     last = now;
@@ -912,7 +996,8 @@ SOFTWARE.
 
   function refresh({ relight = false } = {}) {
     cancelAnimationFrame(frame);
-    const w = paper.clientWidth, h = paper.clientHeight;
+    const w = paper.clientWidth,
+      h = paper.clientHeight;
     if (document.hidden || !w || !h) return;
     // Keep the typical impression proportional to the visible paper area.
     const units = 1250 / Math.sqrt(w * h);
@@ -920,8 +1005,9 @@ SOFTWARE.
     height = h * units;
     diagonal = Math.hypot(width, height);
     if (draw !== drawCSS) {
-      const scale = (1 - .15 * quality) * Math.min(devicePixelRatio, 2, Math.sqrt(4_000_000 / (w * h)));
-      const x = Math.max(1, Math.round(w * scale)), y = Math.max(1, Math.round(h * scale));
+      const scale = (1 - 0.15 * quality) * Math.min(devicePixelRatio, 2, Math.sqrt(4_000_000 / (w * h)));
+      const x = Math.max(1, Math.round(w * scale)),
+        y = Math.max(1, Math.round(h * scale));
       if (canvas.width !== x || canvas.height !== y) {
         canvas.width = x;
         canvas.height = y;
@@ -930,9 +1016,10 @@ SOFTWARE.
     packGeometry();
     positionMarks();
     draw(relight);
-    const washMoves = draw === drawCSS
-      ? settings.drift > 0 && settings.colour[0] !== settings.colour[1]
-      : settings.colour[1] > 0;
+    const washMoves =
+      draw === drawCSS
+        ? settings.drift > 0 && settings.colour[0] !== settings.colour[1]
+        : settings.colour[1] > 0;
     const moving = (draw === drawCSS || settings.contrast > 0) && (settings.depth[1] > 0 || washMoves);
     if (moving && !reduced.matches && !paused && enabled.length) {
       frameBudget = windowMs = samples = healthy = 0;
@@ -988,7 +1075,7 @@ SOFTWARE.
       if (!previous.includes(name)) introduce(createMark(false, [name]));
     }
     if ((settings.wide > wideLimit || !previous.some(isFold)) && enabled.some(isFold)) {
-      const missing = Math.min(settings.count, settings.wide) - marks.filter(m => m.wide).length;
+      const missing = Math.min(settings.count, settings.wide) - marks.filter((m) => m.wide).length;
       for (let i = 0; i < missing; i++) introduce(createMark(true));
     }
     fill(true);
@@ -996,7 +1083,7 @@ SOFTWARE.
 
   function updateNumericSetting(key, range, value) {
     const { min, max } = range;
-    const clamp = n => Math.min(max, Math.max(min, Math.round(n)));
+    const clamp = (n) => Math.min(max, Math.max(min, Math.round(n)));
     if (Array.isArray(settings[key])) {
       if (!Array.isArray(value) || value.length !== 2 || !value.every(Number.isFinite)) return false;
       const lo = clamp(Math.min(...value));
@@ -1036,12 +1123,16 @@ SOFTWARE.
     if (["dark", "light"].includes(values.theme)) paper.dataset.theme = values.theme;
 
     if (Array.isArray(values.shapes)) {
-      const selected = shapes.filter(name => values.shapes.includes(name) || (name === "trapezium" && values.shapes.includes("quadrilateral")));
+      const selected = shapes.filter(
+        (name) =>
+          values.shapes.includes(name) || (name === "trapezium" && values.shapes.includes("quadrilateral"))
+      );
       enabled = selected.length ? selected : shapes;
     }
     [coolTint, warmTint] = paperTints();
     if (initial) return;
-    const shapesChanged = enabled.length !== previous.length || enabled.some(name => !previous.includes(name));
+    const shapesChanged =
+      enabled.length !== previous.length || enabled.some((name) => !previous.includes(name));
     if (count !== settings.count || wide !== settings.wide || shapesChanged) {
       reconcileMarks(previous, wide);
       relight = false;
@@ -1057,17 +1148,17 @@ SOFTWARE.
   }
 
   if (inGallery) {
-    window.addEventListener("message", event => {
+    window.addEventListener("message", (event) => {
       if (event.source !== parent) return;
       const message = event.data;
       if (message?.type === "wallpaper:sample") {
         const samples = {
           tension: sampleRange(settings.tension, tension[0]),
           colour: sampleRange(settings.colour, colour[0]),
-          speed: marks.map(m => sampleRange(settings.speed, m.pace)),
-          depth: marks.map(m => sampleRange(settings.depth, m.depth)),
-          scale: marks.map(m => sampleRange(settings.scale, m.size)),
-          feather: marks.map(m => sampleRange(settings.feather, m.feather))
+          speed: marks.map((m) => sampleRange(settings.speed, m.pace)),
+          depth: marks.map((m) => sampleRange(settings.depth, m.depth)),
+          scale: marks.map((m) => sampleRange(settings.scale, m.size)),
+          feather: marks.map((m) => sampleRange(settings.feather, m.feather)),
         };
         parent.postMessage({ type: "wallpaper:samples", samples }, "*");
         return;
@@ -1084,7 +1175,7 @@ SOFTWARE.
     });
   }
 
-  canvas.addEventListener("webglcontextlost", event => {
+  canvas.addEventListener("webglcontextlost", (event) => {
     event.preventDefault();
     start();
   });
@@ -1093,11 +1184,14 @@ SOFTWARE.
   document.addEventListener("visibilitychange", refresh);
   if (inGallery) {
     // Match the embed's first draw before the controls handshake.
-    configure({
-      shapes: query.get("shapes")?.split(","),
-      count: query.has("count") ? Number(query.get("count")) : undefined,
-      wide: query.has("wide") ? Number(query.get("wide")) : undefined
-    }, true);
+    configure(
+      {
+        shapes: query.get("shapes")?.split(","),
+        count: query.has("count") ? Number(query.get("count")) : undefined,
+        wide: query.has("wide") ? Number(query.get("wide")) : undefined,
+      },
+      true
+    );
   } else if (initialConfig) configure(initialConfig, true);
   let initialMarkState = seeded ? state : undefined;
   fill(true);
@@ -1126,7 +1220,8 @@ SOFTWARE.
     paper.dataset.theme = pageTheme();
     if (inGallery) return;
     const observer = new MutationObserver(syncTheme);
-    for (const el of parents) observer.observe(el, { attributeFilter: ["data-theme", "data-bs-theme", "class", "style"] });
+    for (const el of parents)
+      observer.observe(el, { attributeFilter: ["data-theme", "data-bs-theme", "class", "style"] });
     dark.addEventListener("change", syncTheme);
   }
   followTheme();

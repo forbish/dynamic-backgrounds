@@ -8,25 +8,25 @@ Blue and amber lights drift in and out of focus over Shape Field’s ivory and c
 
 Use **Export → Keep starting arrangement** to include a `seed` (0–4294967295). Playback starts from the beginning.
 
-| Control | Key | Limits | Default | What it does |
-| --- | --- | --- | --- | --- |
-| Aperture | `aperture` | 15 shapes | `"circle"` | Shape each light |
-| Points | `points` | 3–12 | `5` | Set the number of star tips |
-| Corner radius | `radius` | 0–100% | `15` | Round polygons, crosses or star tips |
-| Starburst | `starburst` | 0–100% | `0` | Add eight rays to each light |
-| Starburst scale | `burstScale` | 0–200% | `[50,120]` | Size the rays independently |
-| Ray origin | `origin` | `[x,y]` within a radius of 100 | `[0,0]` | Position rays relative to each light |
-| Palette | `palette` | 11 presets or `custom` | `"original"` | Choose a palette |
-| Colour A | `low` | Hex colour | `"#597bad"` | First custom colour |
-| Colour B | `high` | Hex colour | `"#ffac75"` | Second custom colour |
-| Contrast | `contrast` | 0–200% | `100` | Soften or deepen light and shade |
-| Speed | `speed` | 5–300% | `[35,100]` | Set the drift rate |
-| Drift rate | `drift` | 0–500% | `100` | Adjust focus breathing relative to light movement |
-| Light scale | `scale` | 0–250% | `[30,140]` | Resize the lights |
-| Softness | `blur` | 0–100% | `[10,85]` | Soften the rims |
-| Lights | `count` | 1–48 | `32` | Set the total |
-| Glow | `glow` | 0–200% | `100` | Brighten the light |
-| Grain | `grain` | 0–200% | `70` | Add fine texture, with stronger contrast above 70% |
+| Control         | Key          | Limits                         | Default      | What it does                                       |
+| --------------- | ------------ | ------------------------------ | ------------ | -------------------------------------------------- |
+| Aperture        | `aperture`   | 15 shapes                      | `"circle"`   | Shape each light                                   |
+| Points          | `points`     | 3–12                           | `5`          | Set the number of star tips                        |
+| Corner radius   | `radius`     | 0–100%                         | `15`         | Round polygons, crosses or star tips               |
+| Starburst       | `starburst`  | 0–100%                         | `0`          | Add eight rays to each light                       |
+| Starburst scale | `burstScale` | 0–200%                         | `[50,120]`   | Size the rays independently                        |
+| Ray origin      | `origin`     | `[x,y]` within a radius of 100 | `[0,0]`      | Position rays relative to each light               |
+| Palette         | `palette`    | 11 presets or `custom`         | `"original"` | Choose a palette                                   |
+| Colour A        | `low`        | Hex colour                     | `"#597bad"`  | First custom colour                                |
+| Colour B        | `high`       | Hex colour                     | `"#ffac75"`  | Second custom colour                               |
+| Contrast        | `contrast`   | 0–200%                         | `100`        | Soften or deepen light and shade                   |
+| Speed           | `speed`      | 5–300%                         | `[35,100]`   | Set the drift rate                                 |
+| Drift rate      | `drift`      | 0–500%                         | `100`        | Adjust focus breathing relative to light movement  |
+| Light scale     | `scale`      | 0–250%                         | `[30,140]`   | Resize the lights                                  |
+| Softness        | `blur`       | 0–100%                         | `[10,85]`    | Soften the rims                                    |
+| Lights          | `count`      | 1–48                           | `32`         | Set the total                                      |
+| Glow            | `glow`       | 0–200%                         | `100`        | Brighten the light                                 |
+| Grain           | `grain`      | 0–200%                         | `70`         | Add fine texture, with stronger contrast above 70% |
 
 **Apertures** include `circle`, `oval`, `triangle`, `square`, `diamond`, `pentagon`, `hexagon`, `heptagon`, `octagon`, `nonagon`, `decagon`, `heart`, `star`, `flower` and `cross`.
 
@@ -55,8 +55,12 @@ Set **Drift rate** to zero for single sliders. Raise it again to restore your bo
 Choose **Export → Copy code** for a pinned jsDelivr embed. To self-host, put the `shape-bokeh` folder beside your page and paste this inside `<body>`.
 
 ```html
-<link rel="stylesheet" href="./shape-bokeh/shape-bokeh.css">
-<div class="shape-bokeh" aria-hidden="true" data-config='{"speed":[15,45],"scale":[40,125],"blur":[45,95],"count":18}'></div>
+<link rel="stylesheet" href="./shape-bokeh/shape-bokeh.css" />
+<div
+  class="shape-bokeh"
+  aria-hidden="true"
+  data-config='{"speed":[15,45],"scale":[40,125],"blur":[45,95],"count":18}'
+></div>
 <script defer src="./shape-bokeh/shape-bokeh.js"></script>
 ```
 

@@ -17,7 +17,11 @@ class DistributionTests(unittest.TestCase):
         self.site = self.root / "site"
 
     def site_files(self):
-        return {p.relative_to(self.site).as_posix() for p in self.site.rglob("*") if p.is_file()}
+        return {
+            p.relative_to(self.site).as_posix()
+            for p in self.site.rglob("*")
+            if p.is_file()
+        }
 
     def assert_local_links(self, bundle):
         names = set(bundle.namelist())
@@ -38,10 +42,13 @@ class DistributionTests(unittest.TestCase):
         self.assertEqual(paths, set(package.RUNTIME["preview"]))
         self.assertIn("index.html", paths)
         self.assertIn("assets/favicon.png", paths)
-        self.assertEqual({p.split("/")[0] for p in paths if "/" in p},
-                         {"assets", *package.RENDERERS})
+        self.assertEqual(
+            {p.split("/")[0] for p in paths if "/" in p}, {"assets", *package.RENDERERS}
+        )
         self.assertNotIn("kaleidoscope/glassmorphism.js", paths)
-        self.assertFalse(any(p.startswith(("reference/", ".github/", "scripts/")) for p in paths))
+        self.assertFalse(
+            any(p.startswith(("reference/", ".github/", "scripts/")) for p in paths)
+        )
         with self.assertRaises(FileExistsError):
             package.site(self.site)
 
@@ -55,7 +62,9 @@ class DistributionTests(unittest.TestCase):
                 with ZipFile(archive) as bundle:
                     names = bundle.namelist()
                     self.assertCountEqual(names, set(package.files(name)))
-                    self.assertEqual(bundle.read("LICENSE"), (package.ROOT / "LICENSE").read_bytes())
+                    self.assertEqual(
+                        bundle.read("LICENSE"), (package.ROOT / "LICENSE").read_bytes()
+                    )
                     self.assert_local_links(bundle)
                     self.assertNotIn("kaleidoscope/glassmorphism.js", names)
                     if name == "preview":
@@ -65,30 +74,54 @@ class DistributionTests(unittest.TestCase):
                             self.assertIn(f"{renderer}/README.md", names)
                             self.assertIn(f"assets/{renderer}.jpg", names)
                     else:
-                        self.assertTrue(all(p == "LICENSE" or p.startswith(name + "/") for p in names))
+                        self.assertTrue(
+                            all(
+                                p == "LICENSE" or p.startswith(name + "/")
+                                for p in names
+                            )
+                        )
                 digest = hashlib.sha256(archive.read_bytes()).hexdigest()
-                self.assertEqual((target / "SHA256SUMS").read_text().strip(), f"{digest}  {archive.name}")
-                self.assertEqual((target / "notes.md").read_text(encoding="utf-8").strip(), notes)
+                self.assertEqual(
+                    (target / "SHA256SUMS").read_text().strip(),
+                    f"{digest}  {archive.name}",
+                )
+                self.assertEqual(
+                    (target / "notes.md").read_text(encoding="utf-8").strip(), notes
+                )
 
     def test_only_current_published_versions_get_cdn_pins(self):
         catalog = self.root / "releases"
         version = package.metadata("shape-field")[0]
-        catalog.write_text(f"shape-field/v{version}\t1\t21\t22\npreview/v2.0.0\t2\n"
-                           "shape-field/v0.9.0\t3\nshape-bokeh/v0.9.0\t4\nunrelated\t5\n")
+        catalog.write_text(
+            f"shape-field/v{version}\t1\t21\t22\npreview/v2.0.0\t2\n"
+            "shape-field/v0.9.0\t3\nshape-bokeh/v0.9.0\t4\nunrelated\t5\n"
+        )
         commit = "b" * 40
-        with patch.object(package.subprocess, "check_output", side_effect=[
-            commit + "\n", (package.ROOT / "shape-field/shape-field.js").read_bytes(),
-            (package.ROOT / "shape-field/shape-field.css").read_bytes()
-        ]) as git, patch.object(package, "check_cdn") as check:
+        with patch.object(
+            package.subprocess,
+            "check_output",
+            side_effect=[
+                commit + "\n",
+                (package.ROOT / "shape-field/shape-field.js").read_bytes(),
+                (package.ROOT / "shape-field/shape-field.css").read_bytes(),
+            ],
+        ) as git, patch.object(package, "check_cdn") as check:
             package.site(self.site, published=catalog)
         self.assertEqual(self.site_files(), set(package.RUNTIME["preview"]))
         index = (self.site / "index.html").read_text(encoding="utf-8")
         self.assertEqual(index.count("data-release="), 1)
         base = f"https://cdn.jsdelivr.net/gh/forbish/dynamic-backgrounds@{commit}/"
-        self.assertIn(f'value="shape-field" data-release="v{version}" data-cdn="{base}"', index)
-        self.assertEqual([call.args[0] for call in check.call_args_list],
-                         [base + "shape-field/shape-field." + ext for ext in ("js", "css")])
-        self.assertEqual(git.call_args_list[0].args[0][-1], f"refs/tags/shape-field/v{version}^{{commit}}")
+        self.assertIn(
+            f'value="shape-field" data-release="v{version}" data-cdn="{base}"', index
+        )
+        self.assertEqual(
+            [call.args[0] for call in check.call_args_list],
+            [base + "shape-field/shape-field." + ext for ext in ("js", "css")],
+        )
+        self.assertEqual(
+            git.call_args_list[0].args[0][-1],
+            f"refs/tags/shape-field/v{version}^{{commit}}",
+        )
 
     def test_missing_new_release_blocks_staging(self):
         catalog = self.root / "releases"
@@ -102,7 +135,15 @@ class DistributionTests(unittest.TestCase):
         with patch.object(package, "subprocess") as external:
             package.site(self.site, published=catalog)
             self.assertEqual(external.mock_calls, [])
-        self.assertNotIn("data-cdn", (self.site / "index.html").read_text(encoding="utf-8"))
+        self.assertNotIn(
+            "data-cdn", (self.site / "index.html").read_text(encoding="utf-8")
+        )
+
+    def test_cdn_origin_checked_before_download(self):
+        with patch.object(package, "urlopen") as fetch:
+            with self.assertRaisesRegex(ValueError, "Unexpected CDN origin"):
+                package.check_cdn("https://example.invalid/file.js", b"source")
+            fetch.assert_not_called()
 
     def test_cdn_response_must_be_complete_and_browser_compatible(self):
         for ext, mime, body, status, valid in [
@@ -112,20 +153,29 @@ class DistributionTests(unittest.TestCase):
             ("css", "text/css", b"source!", 200, False),
             ("js", "text/javascript", b"source", 206, False),
         ]:
-            with self.subTest(ext=ext, mime=mime), patch.object(package, "urlopen") as fetch:
+            with self.subTest(ext=ext, mime=mime), patch.object(
+                package, "urlopen"
+            ) as fetch:
                 response = MagicMock(status=status)
                 fetch.return_value.__enter__.return_value = response
                 response.headers.get_content_type.return_value = mime
                 response.read.return_value = body
                 if valid:
-                    package.check_cdn("https://example.invalid/file." + ext, b"source")
+                    package.check_cdn(
+                        package.CDN_PREFIX + "a" * 40 + "/file." + ext, b"source"
+                    )
                 else:
                     with self.assertRaises(ValueError):
-                        package.check_cdn("https://example.invalid/file." + ext, b"source")
+                        package.check_cdn(
+                            package.CDN_PREFIX + "a" * 40 + "/file." + ext, b"source"
+                        )
 
     def test_cdn_pin_requires_matching_tagged_files(self):
         package.site(self.site)
-        for commit, message in [("main", "Invalid commit"), ("c" * 40, "Tagged asset differs")]:
+        for commit, message in [
+            ("main", "Invalid commit"),
+            ("c" * 40, "Tagged asset differs"),
+        ]:
             with self.subTest(commit=commit), patch.object(
                 package.subprocess, "check_output", side_effect=[commit, b"wrong bytes"]
             ), self.assertRaisesRegex(ValueError, message):
