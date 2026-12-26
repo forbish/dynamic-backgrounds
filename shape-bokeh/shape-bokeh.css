@@ -11,11 +11,18 @@
   --night:
     radial-gradient(circle at 72% 30%, #e8dfd62b 0 8vmin, transparent 11vmin),
     radial-gradient(circle at 16% 72%, #ccd2dc26 0 12vmin, transparent 18vmin),
-    radial-gradient(circle at 83% 67%, #171f2b, transparent 50%),
-    linear-gradient(135deg, #353235, #23272f);
+    radial-gradient(circle at 83% 67%, #171f2b, transparent 50%), linear-gradient(135deg, #353235, #23272f);
 }
-.shape-bokeh[data-theme="dark"] { background: var(--night); }
+.shape-bokeh[data-theme="dark"] {
+  background: var(--night);
+}
 @media (prefers-color-scheme: dark) {
-  .shape-bokeh:not([data-theme="light"]) { background: var(--night); }
+  .shape-bokeh:not([data-theme="light"]) {
+    background: var(--night);
+  }
 }
-.shape-bokeh canvas:not([hidden]) { display: block; width: 100%; height: 100%; }
+.shape-bokeh canvas:not([hidden]) {
+  display: block;
+  width: 100%;
+  height: 100%;
+}

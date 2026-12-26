@@ -8,19 +8,19 @@ Layers of paper slide past each other while smaller impressions rise and settle.
 
 Use **Export → Keep starting arrangement** to include a `seed` (0–4294967295). Playback starts from the beginning.
 
-| Control | Key | Limits | Default | What it does |
-| --- | --- | --- | --- | --- |
-| Palette | `palette` | 11 presets or `custom` | `"original"` | Choose a palette |
-| Cool tint | `low` | Hex colour | `"#597bad"` | First custom colour |
-| Warm tint | `high` | Hex colour | `"#ffac75"` | Second custom colour |
-| Contrast | `contrast` | 0–200% | `100` | Soften or deepen light and shade |
-| Speed | `speed` | 10–300% | `[100,100]` | Set the pace |
-| Drift rate | `drift` | 0–500% | `100` | Adjust sheet movement relative to impression speed |
-| Sheet motion | `motion` | 0–180% | `100` | Move the large sheets |
-| Depth | `depth` | 0–180% | `[100,100]` | Raise or sink impressions |
-| Scale | `scale` | 30–200% | `[100,100]` | Resize impressions |
-| Grain | `grain` | 0–200% | `100` | Add paper texture |
-| Impressions | `count` | 0–10 | `5` | Set the total |
+| Control      | Key        | Limits                 | Default      | What it does                                       |
+| ------------ | ---------- | ---------------------- | ------------ | -------------------------------------------------- |
+| Palette      | `palette`  | 11 presets or `custom` | `"original"` | Choose a palette                                   |
+| Cool tint    | `low`      | Hex colour             | `"#597bad"`  | First custom colour                                |
+| Warm tint    | `high`     | Hex colour             | `"#ffac75"`  | Second custom colour                               |
+| Contrast     | `contrast` | 0–200%                 | `100`        | Soften or deepen light and shade                   |
+| Speed        | `speed`    | 10–300%                | `[100,100]`  | Set the pace                                       |
+| Drift rate   | `drift`    | 0–500%                 | `100`        | Adjust sheet movement relative to impression speed |
+| Sheet motion | `motion`   | 0–180%                 | `100`        | Move the large sheets                              |
+| Depth        | `depth`    | 0–180%                 | `[100,100]`  | Raise or sink impressions                          |
+| Scale        | `scale`    | 30–200%                | `[100,100]`  | Resize impressions                                 |
+| Grain        | `grain`    | 0–200%                 | `100`        | Add paper texture                                  |
+| Impressions  | `count`    | 0–10                   | `5`          | Set the total                                      |
 
 Pairs are `[min,max]`. Use equal ends to hold a value steady. Enter numbers without units.
 
@@ -37,8 +37,12 @@ Set **Drift rate** to zero for single sliders. Raise it again to restore your bo
 Choose **Export → Copy code** for a pinned jsDelivr embed. To self-host, put the `shape-field` folder beside your page and paste this inside `<body>`.
 
 ```html
-<link rel="stylesheet" href="./shape-field/shape-field.css">
-<div class="shape-field" aria-hidden="true" data-config='{"speed":[40,90],"depth":[60,150],"scale":[65,140],"count":3}'></div>
+<link rel="stylesheet" href="./shape-field/shape-field.css" />
+<div
+  class="shape-field"
+  aria-hidden="true"
+  data-config='{"speed":[40,90],"depth":[60,150],"scale":[65,140],"count":3}'
+></div>
 <script defer src="./shape-field/shape-field.js"></script>
 ```
 

@@ -1,0 +1,10 @@
+{
+  "printWidth": 110,
+  "trailingComma": "es5",
+  "overrides": [
+    {
+      "files": "release-components.json",
+      "options": { "printWidth": 50 }
+    }
+  ]
+}

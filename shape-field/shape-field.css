@@ -39,8 +39,22 @@
 /* Also cover first paint and devices with WebGL disabled. */
 .shape-field:empty {
   background-image:
-    linear-gradient(var(--cut, 135deg), transparent 45%, var(--rim) 50%, var(--shade) 50.15%, transparent 54%),
-    linear-gradient(var(--cut, 135deg), var(--warm) 14%, var(--paper) 50%, var(--paper) 55%, var(--rim) 55.1%, var(--shade) 55.25%, transparent 58%),
+    linear-gradient(
+      var(--cut, 135deg),
+      transparent 45%,
+      var(--rim) 50%,
+      var(--shade) 50.15%,
+      transparent 54%
+    ),
+    linear-gradient(
+      var(--cut, 135deg),
+      var(--warm) 14%,
+      var(--paper) 50%,
+      var(--paper) 55%,
+      var(--rim) 55.1%,
+      var(--shade) 55.25%,
+      transparent 58%
+    ),
     linear-gradient(110deg, var(--cool), var(--paper), var(--warm));
 }
 
@@ -81,6 +95,10 @@
 }
 
 @keyframes paper-drift {
-  from { transform: translate(-3vmin, 1vmin); }
-  to { transform: translate(3vmin, -2vmin); }
+  from {
+    transform: translate(-3vmin, 1vmin);
+  }
+  to {
+    transform: translate(3vmin, -2vmin);
+  }
 }

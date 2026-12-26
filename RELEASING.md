@@ -39,10 +39,10 @@ If CDN propagation delays staging, rerun the failed jobs after the assets are av
 <details>
 <summary>Dependency updates</summary>
 
-Install Renovate. Keep Dependabot alerts and security updates enabled until coverage is confirmed. Once required checks are proven, consider automerge only for minor and patch updates to `playwright-core`. Review runner and workflow changes separately.
+[Renovate](https://github.com/forbish/dynamic-backgrounds/issues/3) opens dependency PRs. Only minor and patch updates to the `playwright-core` dev dependency qualify for automerge after required checks pass. Review runner, workflow and Trunk updates manually. Keep Dependabot security updates enabled until Renovate's advisory coverage is verified.
 
 Preview `release/components` with `-Adopt -Language Generic`. Keep both planner scripts together in `.github/scripts/`. Review the library pin, source URLs and file digests together.
 
-After strict CI is live, enrol the protected commit for signed Contractor Drafter updates to the two pinned planner scripts. Verify the first draft before independent admission. Use the shared privileged pin assessment for release and deployment Actions.
+The read-only `contractor` check verifies both files. After it passes on a PR and protected `main`, require that check from GitHub Actions and enrol the protected commit for signed Contractor Drafter updates. Keep `trackUpdates: false` so Renovate leaves the library pin to Drafter. Verify the first draft before independent admission.
 
 </details>

@@ -1,5 +1,5 @@
 (() => {
-  const $ = selector => document.querySelector(selector);
+  const $ = (selector) => document.querySelector(selector);
   const frame = $("iframe");
   const picker = $("#wallpaper");
   const panel = $("#panel");
@@ -15,13 +15,13 @@
     line: "M5 19 19 5",
     corner: "M4 17 10 5 20 15",
     vertex: "M3 15 13 10 19 19M13 10 15 3",
-    trapezium: "M3 19 7 5h9l5 14Z"
+    trapezium: "M3 19 7 5h9l5 14Z",
   };
   const curvedIcons = {
     line: "M4 19C16 19 8 5 20 5",
     corner: "M3 17Q8 1 13 9T21 18",
     vertex: "M3 16Q6 9 13 11Q21 12 19 20M13 11Q11 5 16 3",
-    trapezium: "M20 12a8 8 0 1 1-16 0 8 8 0 0 1 16 0"
+    trapezium: "M20 12a8 8 0 1 1-16 0 8 8 0 0 1 16 0",
   };
   const drafts = new Map();
   const newSeed = () => crypto.getRandomValues(new Uint32Array(1))[0];
@@ -36,7 +36,9 @@
 
   // Bookmarks and embeds inherit the same defaults from the active renderer.
   function inactive(range) {
-    return !!range.when && Object.entries(range.when).some(([owner, options]) => !options.includes(values[owner]));
+    return (
+      !!range.when && Object.entries(range.when).some(([owner, options]) => !options.includes(values[owner]))
+    );
   }
 
   function overrides() {
@@ -56,7 +58,8 @@
   }
 
   function rememberDraft(query) {
-    const hidden = {}, fixed = {};
+    const hidden = {},
+      fixed = {};
     for (const [key, range] of controls.fields) {
       if (inactive(range) && !range.legacy) hidden[key] = values[key];
     }
@@ -119,7 +122,10 @@
     const scheme = currentTheme();
     document.documentElement.dataset.theme = scheme;
     if (controls?.ranges.palette?.darkPreview) {
-      paintRamp($('#control-palette option[value="original"]'), paletteRamp(controls.ranges.palette, "original"));
+      paintRamp(
+        $('#control-palette option[value="original"]'),
+        paletteRamp(controls.ranges.palette, "original")
+      );
     }
     theme.title = scheme === "dark" ? "Switch to light mode" : "Switch to dark mode";
     theme.setAttribute("aria-label", theme.title);
@@ -138,8 +144,12 @@
     if (!controls || fixedRanges.size || panel.hidden || document.hidden || dialog.open) return;
     if (![...indicators.values()].some(visibleIndicator)) return;
     send("sample");
-    if (!values.paused && !reduced.matches && controls.motion !== false &&
-        (values.contrast !== 0 || controls.hidden?.includes("contrast"))) {
+    if (
+      !values.paused &&
+      !reduced.matches &&
+      controls.motion !== false &&
+      (values.contrast !== 0 || controls.hidden?.includes("contrast"))
+    ) {
       sampleTimer = setTimeout(sampleRanges, 200);
     }
   }
@@ -203,7 +213,7 @@
     indicators.set(key, layer);
 
     function sync() {
-      values[key] = thumbs.map(thumb => thumb.valueAsNumber);
+      values[key] = thumbs.map((thumb) => thumb.valueAsNumber);
       layer.hidden = values[key][0] === values[key][1];
       thumbs.forEach((thumb, i) => {
         fields[i].value = thumb.value;
@@ -224,7 +234,9 @@
       }
       field.title = name + " (" + min + "–" + max + unit + ")";
       field.onfocus = () => field.select();
-      field.onkeydown = event => { if (event.key === "Enter") field.blur(); };
+      field.onkeydown = (event) => {
+        if (event.key === "Enter") field.blur();
+      };
       field.onchange = () => {
         if (Number.isFinite(field.valueAsNumber)) thumb.value = field.value;
         if (thumbs[0].valueAsNumber > thumbs[1].valueAsNumber) thumbs[1 - i].value = thumb.value;
@@ -241,7 +253,9 @@
     sync();
     track.title = "Double-click to reset";
     track.ondblclick = () => {
-      thumbs.forEach((thumb, i) => { thumb.value = range.value[i]; });
+      thumbs.forEach((thumb, i) => {
+        thumb.value = range.value[i];
+      });
       sync();
       apply();
     };
@@ -253,16 +267,16 @@
   function bindTrack(track, thumbs, { min, max }) {
     // Keep both handles reachable when their values coincide. A press on
     // the bare track moves the nearer end, and dragging can continue.
-    track.onpointerdown = event => {
+    track.onpointerdown = (event) => {
       if (event.target !== track || event.button !== 0) return;
       const { left, width } = track.getBoundingClientRect();
       const span = width - 32;
       const middle = (thumbs[0].valueAsNumber + thumbs[1].valueAsNumber) / 2;
-      const i = event.clientX - left < 16 + span * (middle - min) / (max - min) ? 0 : 1;
+      const i = event.clientX - left < 16 + (span * (middle - min)) / (max - min) ? 0 : 1;
       const thumb = thumbs[i];
       thumb.focus();
       track.setPointerCapture(event.pointerId);
-      track.onpointermove = e => {
+      track.onpointermove = (e) => {
         const t = (e.clientX - left - 8 - 16 * i) / span;
         thumb.value = min + (max - min) * t;
         thumb.oninput();
@@ -278,14 +292,23 @@
   let swatchesEdited = false;
   function updateCustomPreview() {
     const option = $('#control-palette option[value="custom"]');
-    if (option) option.style.setProperty("--ramp", "linear-gradient(120deg," + values.low + "," + values.high + ")");
+    if (option)
+      option.style.setProperty("--ramp", "linear-gradient(120deg," + values.low + "," + values.high + ")");
   }
 
   function seedSwatches(ramp) {
     for (const key of ["low", "high"]) {
       const input = $("#control-" + key);
       const rgb = ramp && (key === "low" ? ramp.slice(0, 3) : ramp.slice(-3));
-      const hex = rgb ? "#" + rgb.map(n => Math.round(255*n).toString(16).padStart(2, "0")).join("")
+      const hex = rgb
+        ? "#" +
+          rgb
+            .map((n) =>
+              Math.round(255 * n)
+                .toString(16)
+                .padStart(2, "0")
+            )
+            .join("")
         : controls.ranges[key].value;
       input.value = values[key] = hex;
       input.previousElementSibling.style.backgroundColor = hex;
@@ -303,7 +326,7 @@
   function paintRamp(option, ramp) {
     const stops = [];
     for (let i = 0; i < ramp.length; i += 3) {
-      const rgb = ramp.slice(i, i + 3).map(n => Math.round(255 * n));
+      const rgb = ramp.slice(i, i + 3).map((n) => Math.round(255 * n));
       stops.push("rgb(" + rgb.join(",") + ")");
     }
     option.style.setProperty("--ramp", "linear-gradient(120deg," + stops.join(",") + ")");
@@ -344,12 +367,23 @@
   const channels = [...colours.querySelectorAll(":scope > input[type=range]")];
 
   function setChannels(original) {
-    const [r, g, b] = original.slice(1).match(/../g).map(pair => parseInt(pair, 16) / 255);
-    const max = Math.max(r, g, b), min = Math.min(r, g, b);
-    const delta = max - min, light = (max + min) / 2;
-    const hue = !delta ? 0 : max === r ? (g-b)/delta : max === g ? (b-r)/delta + 2 : (r-g)/delta + 4;
-    const saturation = delta ? delta / (1 - Math.abs(2*light - 1)) : 0;
-    [((60*hue + 360) % 360), saturation*100, light*100].forEach((v, i) => {
+    const [r, g, b] = original
+      .slice(1)
+      .match(/../g)
+      .map((pair) => parseInt(pair, 16) / 255);
+    const max = Math.max(r, g, b),
+      min = Math.min(r, g, b);
+    const delta = max - min,
+      light = (max + min) / 2;
+    const hue = !delta
+      ? 0
+      : max === r
+        ? (g - b) / delta
+        : max === g
+          ? (b - r) / delta + 2
+          : (r - g) / delta + 4;
+    const saturation = delta ? delta / (1 - Math.abs(2 * light - 1)) : 0;
+    [(60 * hue + 360) % 360, saturation * 100, light * 100].forEach((v, i) => {
       channels[i].value = Math.round(v);
     });
   }
@@ -373,22 +407,35 @@
       paint(hex);
       change(hex);
     };
-    code.onkeydown = event => { if (event.key === "Enter") $("#colour-done").click(); };
-    for (const channel of channels) channel.oninput = () => {
-      const [h, s, l] = channels.map(input => input.valueAsNumber);
-      const midpoint = l / 100, amplitude = s / 100 * Math.min(midpoint, 1 - midpoint);
-      const hex = "#" + [0, 8, 4].map(offset => {
-        const k = (offset + h / 30) % 12;
-        const value = midpoint - amplitude * Math.max(-1, Math.min(k - 3, 9 - k, 1));
-        return Math.round(value * 255).toString(16).padStart(2, "0");
-      }).join("");
-      paint(hex);
-      change(hex);
+    code.onkeydown = (event) => {
+      if (event.key === "Enter") $("#colour-done").click();
     };
+    for (const channel of channels)
+      channel.oninput = () => {
+        const [h, s, l] = channels.map((input) => input.valueAsNumber);
+        const midpoint = l / 100,
+          amplitude = (s / 100) * Math.min(midpoint, 1 - midpoint);
+        const hex =
+          "#" +
+          [0, 8, 4]
+            .map((offset) => {
+              const k = (offset + h / 30) % 12;
+              const value = midpoint - amplitude * Math.max(-1, Math.min(k - 3, 9 - k, 1));
+              return Math.round(value * 255)
+                .toString(16)
+                .padStart(2, "0");
+            })
+            .join("");
+        paint(hex);
+        change(hex);
+      };
     $("#colour-title").textContent = title;
     setChannels(original);
     paint(original);
-    function cancel() { colours.close(); buildPanel(); }
+    function cancel() {
+      colours.close();
+      buildPanel();
+    }
     colours.oncancel = cancel;
     $("#colour-cancel").onclick = cancel;
     $("#colour-done").onclick = () => {
@@ -425,15 +472,21 @@
       updateCustomPreview();
       previewDrag();
     }
-    button.onclick = () => pickColour(range.label, values[key], value => {
-      hex.value = value;
-      change(value);
-    });
+    button.onclick = () =>
+      pickColour(range.label, values[key], (value) => {
+        hex.value = value;
+        change(value);
+      });
     hex.oninput = () => {
       if (/^#?[0-9a-f]{6}$/i.test(hex.value)) change("#" + hex.value.slice(-6).toLowerCase());
     };
-    hex.onchange = () => { hex.value = values[key]; save(); };
-    hex.onkeydown = event => { if (event.key === "Enter") hex.blur(); };
+    hex.onchange = () => {
+      hex.value = values[key];
+      save();
+    };
+    hex.onkeydown = (event) => {
+      if (event.key === "Enter") hex.blur();
+    };
     row.append(label, button, hex);
     return row;
   }
@@ -454,53 +507,70 @@
     const fields = [...row.querySelectorAll("input")];
     function set(x, y) {
       const scale = Math.max(1, Math.hypot(x, y) / 100);
-      const pair = [x, y].map(n => Math.round(n / scale));
+      const pair = [x, y].map((n) => Math.round(n / scale));
       // Keep rounded coordinates inside the disc, including diagonal drags.
       if (Math.hypot(...pair) > 100) {
         const i = Math.abs(pair[0]) > Math.abs(pair[1]) ? 0 : 1;
         pair[i] -= Math.sign(pair[i]);
       }
       values[key] = pair;
-      fields.forEach((field, i) => { field.value = pair[i]; });
+      fields.forEach((field, i) => {
+        field.value = pair[i];
+      });
       pad.style.setProperty("--x", pair[0] + "%");
       pad.style.setProperty("--y", -pair[1] + "%");
     }
     const raw = params.get(key);
-    const pair = /^-?\d{1,3},-?\d{1,3}$/.test(raw) ? raw.split(",").map(Number)
-      : Object.hasOwn(range.aliases, raw) ? range.aliases[raw] : range.value;
+    const pair = /^-?\d{1,3},-?\d{1,3}$/.test(raw)
+      ? raw.split(",").map(Number)
+      : Object.hasOwn(range.aliases, raw)
+        ? range.aliases[raw]
+        : range.value;
     set(...pair);
-    fields.forEach(field => {
+    fields.forEach((field) => {
       field.min = -100;
       field.max = 100;
-      field.onchange = () => { set(...fields.map(f => f.valueAsNumber || 0)); apply(); };
-      field.onkeydown = e => { if (e.key === "Enter") field.blur(); };
+      field.onchange = () => {
+        set(...fields.map((f) => f.valueAsNumber || 0));
+        apply();
+      };
+      field.onkeydown = (e) => {
+        if (e.key === "Enter") field.blur();
+      };
     });
-    function centre() { set(0, 0); apply(); }
+    function centre() {
+      set(0, 0);
+      apply();
+    }
     row.querySelector("button").onclick = centre;
-    pad.onkeydown = e => {
+    pad.onkeydown = (e) => {
       if (e.key === "Home" || e.key === "Enter" || e.key === " ") {
         e.preventDefault();
         return centre();
       }
-      const delta = { ArrowLeft: [-1,0], ArrowRight: [1,0], ArrowUp: [0,1], ArrowDown: [0,-1] }[e.key];
+      const delta = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[e.key];
       if (!delta) return;
       e.preventDefault();
       set(...values[key].map((v, i) => v + delta[i] * (e.shiftKey ? 10 : 1)));
       apply();
     };
-    pad.onpointerdown = e => {
+    pad.onpointerdown = (e) => {
       if (e.button !== 0 || !e.isPrimary) return;
       const { left, top, width } = pad.getBoundingClientRect();
       const radius = width / 2;
       pad.setPointerCapture(e.pointerId);
-      pad.onpointermove = move => {
+      pad.onpointermove = (move) => {
         if (move.pointerId !== e.pointerId) return;
-        const x = move.clientX - left - radius, y = top + radius - move.clientY;
-        if (Math.hypot(x,y) < 3) set(0,0);
-        else set(100*x/radius, 100*y/radius);
+        const x = move.clientX - left - radius,
+          y = top + radius - move.clientY;
+        if (Math.hypot(x, y) < 3) set(0, 0);
+        else set((100 * x) / radius, (100 * y) / radius);
         previewDrag();
       };
-      pad.onlostpointercapture = () => { pad.onpointermove = null; save(); };
+      pad.onlostpointercapture = () => {
+        pad.onpointermove = null;
+        save();
+      };
       pad.onpointermove(e);
     };
     return row;
@@ -508,25 +578,60 @@
 
   function layoutControls() {
     const sections = picker.selectedOptions[0].dataset.sections?.split(" ") ?? [];
-    $("#ranges").querySelectorAll("hr").forEach(line => line.remove());
+    $("#ranges")
+      .querySelectorAll("hr")
+      .forEach((line) => line.remove());
     const rows = [...$("#ranges").children, ...$("#palette-controls").children];
-    const byKey = new Map(rows.map(row => [row.dataset.key, row]));
-    const panelRows = $("#ranges"), sharedRows = $("#palette-controls");
+    const byKey = new Map(rows.map((row) => [row.dataset.key, row]));
+    const panelRows = $("#ranges"),
+      sharedRows = $("#palette-controls");
     let next = panelRows.firstElementChild;
-    let unpaired, divide = false;
+    let unpaired,
+      divide = false;
     function finishPair() {
       unpaired?.classList.add("full");
       unpaired = undefined;
     }
-    const order = ["speed", "drift", "motion", "scale", "count", "wide", "folds", "layers",
-      "aperture", "points", "radius", "tension", "depth", "feather", "overlap", "erosion", "lines",
-      "relief", "starburst", "burstScale", "origin", "palette", "low", "high", "colour", "contrast",
-      "hue", "saturation", "brightness", "glow", "blur", "grain"];
-    const keys = [...new Set([...order, ...byKey.keys()])].filter(key => byKey.has(key));
-    keys.forEach(key => {
+    const order = [
+      "speed",
+      "drift",
+      "motion",
+      "scale",
+      "count",
+      "wide",
+      "folds",
+      "layers",
+      "aperture",
+      "points",
+      "radius",
+      "tension",
+      "depth",
+      "feather",
+      "overlap",
+      "erosion",
+      "lines",
+      "relief",
+      "starburst",
+      "burstScale",
+      "origin",
+      "palette",
+      "low",
+      "high",
+      "colour",
+      "contrast",
+      "hue",
+      "saturation",
+      "brightness",
+      "glow",
+      "blur",
+      "grain",
+    ];
+    const keys = [...new Set([...order, ...byKey.keys()])].filter((key) => byKey.has(key));
+    keys.forEach((key) => {
       const range = controls.ranges[key];
       const row = byKey.get(key);
-      const shared = values.palette === "custom" && ["contrast", "hue", "saturation", "brightness"].includes(key);
+      const shared =
+        values.palette === "custom" && ["contrast", "hue", "saturation", "brightness"].includes(key);
       if (shared) {
         if (row === next) next = row.nextElementSibling;
         if (row.parentElement !== sharedRows) sharedRows.append(row);
@@ -544,7 +649,13 @@
       if (key === "drift" && indicators.size) {
         finishPair();
         row.classList.add("full");
-      } else if (range.options || range.type === "color" || range.type === "point" || row.classList.contains("bounds")) finishPair();
+      } else if (
+        range.options ||
+        range.type === "color" ||
+        range.type === "point" ||
+        row.classList.contains("bounds")
+      )
+        finishPair();
       else unpaired = unpaired ? undefined : row;
     });
     finishPair();
@@ -554,7 +665,7 @@
   const fixedRanges = new Map();
   function syncDriftMode(restored = {}) {
     const fixed = values.drift === 0;
-    if (fixed === (fixedRanges.size > 0) || !indicators.size) return;
+    if (fixed === fixedRanges.size > 0 || !indicators.size) return;
     for (const [key, layer] of indicators) {
       const row = layer.closest(".bounds");
       if (fixed) {
@@ -595,7 +706,7 @@
     function read() {
       const value = input.valueAsNumber;
       values[key] = fixed === undefined ? value : [value, value];
-      const percent = 100 * (value - range.min) / (range.max - range.min);
+      const percent = (100 * (value - range.min)) / (range.max - range.min);
       input.style.setProperty("--fill", percent + "%");
       output.value = value + (range.unit || "");
       input.setAttribute("aria-valuetext", output.value);
@@ -621,9 +732,10 @@
     const button = document.createElement("button");
     button.type = "button";
     const label = name === "trapezium" ? (values.curved ? "Rounded" : "Quadrilateral") : name;
-    if (name === "trapezium") button.dataset.description = values.curved
-      ? "Circles, ellipses and rounded rectangles"
-      : "Squares, rectangles, parallelograms, rhombuses and trapeziums";
+    if (name === "trapezium")
+      button.dataset.description = values.curved
+        ? "Circles, ellipses and rounded rectangles"
+        : "Squares, rectangles, parallelograms, rhombuses and trapeziums";
     button.textContent = label[0].toUpperCase() + label.slice(1);
     if (icons[name]) {
       const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
@@ -637,7 +749,7 @@
     button.onclick = () => {
       const enabled = !values.shapes.includes(name);
       if (!enabled && values.shapes.length === 1) return;
-      values.shapes = enabled ? [...values.shapes, name] : values.shapes.filter(s => s !== name);
+      values.shapes = enabled ? [...values.shapes, name] : values.shapes.filter((s) => s !== name);
       syncShapes();
       apply();
     };
@@ -645,13 +757,17 @@
   }
 
   function syncShapes() {
-    $("#shapes").querySelectorAll("button").forEach((button, i) => {
-      const active = values.shapes.includes(controls.shapes[i]);
-      const last = active && values.shapes.length === 1;
-      button.setAttribute("aria-pressed", String(active));
-      button.setAttribute("aria-disabled", String(last));
-      button.title = last ? "Select another shape before turning this one off" : button.dataset.description ?? "";
-    });
+    $("#shapes")
+      .querySelectorAll("button")
+      .forEach((button, i) => {
+        const active = values.shapes.includes(controls.shapes[i]);
+        const last = active && values.shapes.length === 1;
+        button.setAttribute("aria-pressed", String(active));
+        button.setAttribute("aria-disabled", String(last));
+        button.title = last
+          ? "Select another shape before turning this one off"
+          : (button.dataset.description ?? "");
+      });
   }
 
   function buildPanel() {
@@ -661,21 +777,32 @@
       params.set(key, queryValue(key, value));
     }
     const chosen = params.get("shapes")?.split(",") ?? controls.shapes;
-    const selected = controls.shapes.filter(name => chosen.includes(name));
+    const selected = controls.shapes.filter((name) => chosen.includes(name));
     values = {
       shapes: selected.length ? selected : controls.shapes,
-      curved: typeof controls.curved === "boolean" && params.has("curved") ? params.get("curved") === "1" : controls.curved,
-      paused: params.get("paused") === "1"
+      curved:
+        typeof controls.curved === "boolean" && params.has("curved")
+          ? params.get("curved") === "1"
+          : controls.curved,
+      paused: params.get("paused") === "1",
     };
     fixedRanges.clear();
     indicators.clear();
     $("#palette-controls").replaceChildren();
-    $("#ranges").replaceChildren(...controls.fields.map(([key, range]) => {
-      const make = range.options ? choice : range.type === "color" ? swatch : range.type === "point" ? point : slider;
-      const row = make(key, range);
-      row.dataset.key = key;
-      return row;
-    }));
+    $("#ranges").replaceChildren(
+      ...controls.fields.map(([key, range]) => {
+        const make = range.options
+          ? choice
+          : range.type === "color"
+            ? swatch
+            : range.type === "point"
+              ? point
+              : slider;
+        const row = make(key, range);
+        row.dataset.key = key;
+        return row;
+      })
+    );
     updateCustomPreview();
     syncDriftMode(draft?.fixed);
     layoutControls();
@@ -716,20 +843,24 @@
     }
     if (name === "shape-canvas" && params.has("shapes")) {
       const aliases = { arc: "line", bend: "line", cove: "corner", fork: "vertex", circle: "trapezium" };
-      const names = params.get("shapes").split(",").map(n => n === "quadrilateral" ? "trapezium" : n);
-      if (!params.has("curved") && names.every(key => Object.hasOwn(aliases, key))) {
+      const names = params
+        .get("shapes")
+        .split(",")
+        .map((n) => (n === "quadrilateral" ? "trapezium" : n));
+      if (!params.has("curved") && names.every((key) => Object.hasOwn(aliases, key))) {
         params.set("curved", "1");
       }
-      params.set("shapes", names.map(key => aliases[key] ?? key).join(","));
+      params.set("shapes", names.map((key) => aliases[key] ?? key).join(","));
     }
-    const option = [...picker.options].find(o => o.value === name) ?? picker.options[0];
+    const option = [...picker.options].find((o) => o.value === name) ?? picker.options[0];
     return { option, params };
   }
 
   function showVersion(option) {
     const version = $("#version");
     const release = option.dataset.release;
-    const local = location.protocol === "file:" || ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname);
+    const local =
+      location.protocol === "file:" || ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname);
     version.textContent = option.text + " · " + (release || "Development") + (local ? " · Local" : "");
     version.href = "https://github.com/forbish/dynamic-backgrounds/tree/main/" + picker.value;
   }
@@ -742,7 +873,7 @@
     pinned = /^\d+$/.test(params.get("seed")) && Number(params.get("seed")) <= 0xffffffff;
     if (returning !== picker.value) drafts.delete(picker.value);
     returning = null;
-    sceneSeed = pinned ? Number(params.get("seed")) : drafts.get(picker.value)?.sceneSeed ?? newSeed();
+    sceneSeed = pinned ? Number(params.get("seed")) : (drafts.get(picker.value)?.sceneSeed ?? newSeed());
     document.title = picker.selectedOptions[0].text + " · Wallpaper preview";
     dialog.close();
     colours.close();
@@ -760,7 +891,7 @@
     update();
     send("inspect");
   };
-  window.addEventListener("message", event => {
+  window.addEventListener("message", (event) => {
     if (event.source !== frame.contentWindow) return;
     if (event.data?.type === "wallpaper:samples" && controls && !fixedRanges.size) {
       showSamples(event.data.samples);
@@ -777,12 +908,17 @@
     save();
   };
   settings.onclick = () => setPanel(panel.hidden);
-  document.addEventListener("pointerdown", event => {
+  document.addEventListener("pointerdown", (event) => {
     if (!event.target.closest(".toolbar, #panel, dialog")) setPanel(false);
   });
-  document.addEventListener("keydown", event => {
-    if (event.key === "Escape" && !panel.hidden && !dialog.open && !colours.open &&
-        !(CSS.supports("selector(:open)") && panel.querySelector("select:open"))) {
+  document.addEventListener("keydown", (event) => {
+    if (
+      event.key === "Escape" &&
+      !panel.hidden &&
+      !dialog.open &&
+      !colours.open &&
+      !(CSS.supports("selector(:open)") && panel.querySelector("select:open"))
+    ) {
       setPanel(false);
       settings.focus();
     }
@@ -841,21 +977,28 @@
     if (pinned) config.seed = sceneSeed;
     if (lockTheme.checked) config.theme = mode;
     const json = JSON.stringify(config)
-      .replaceAll("&", "&amp;").replaceAll("'", "&#39;").replaceAll("<", "&lt;");
+      .replaceAll("&", "&amp;")
+      .replaceAll("'", "&#39;")
+      .replaceAll("<", "&lt;");
     const attribute = Object.keys(config).length ? ` data-config='${json}'` : "";
     const host = `<div class="${name}" aria-hidden="true"${attribute}></div>`;
     exported.host = host;
-    exported.assets = path => [
-      css && '<link rel="stylesheet" href="' + path(css) + '">',
-      host,
-      '<script defer src="' + path(script) + '"></script>'
-    ].filter(Boolean).join("\n");
+    exported.assets = (path) =>
+      [
+        css && '<link rel="stylesheet" href="' + path(css) + '">',
+        host,
+        '<script defer src="' + path(script) + '"></script>',
+      ]
+        .filter(Boolean)
+        .join("\n");
     const base = published.checked && release ? exported.cdn : "./";
-    snippet.value = exported.assets(path => base + path);
-    const setup = release && published.checked
-      ? "Paste into the body. The renderer is pinned to " + release + "."
-      : "Copy the " + name + " folder beside your page, then paste this into the body.";
-    $("#export-help").textContent = setup + (lockTheme.checked ? "" : " Follows the app theme, then the system.");
+    snippet.value = exported.assets((path) => base + path);
+    const setup =
+      release && published.checked
+        ? "Paste into the body. The renderer is pinned to " + release + "."
+        : "Copy the " + name + " folder beside your page, then paste this into the body.";
+    $("#export-help").textContent =
+      setup + (lockTheme.checked ? "" : " Follows the app theme, then the system.");
     status.textContent = localFile
       ? "Saved HTML links to the local files. Keep this folder in place."
       : "Saved HTML includes the renderer and works offline.";
@@ -871,7 +1014,15 @@
     const script = base + ".js";
     // The Pages packager advertises a release only for byte-identical assets.
     const release = !localFile && option.dataset.cdn ? option.dataset.release : null;
-    exported = { name, title: option.text, css, script, release, cdn: option.dataset.cdn, mode: currentTheme() };
+    exported = {
+      name,
+      title: option.text,
+      css,
+      script,
+      release,
+      cdn: option.dataset.cdn,
+      mode: currentTheme(),
+    };
     lockSeed.checked = pinned;
     lockTheme.checked = false;
     $("#release-choice").hidden = !release;
@@ -913,7 +1064,9 @@
   async function readAsset(path, signal) {
     const response = await fetch(path, { signal, cache: "no-cache" });
     const type = response.headers.get("content-type")?.split(";")[0].trim().toLowerCase();
-    const valid = path.endsWith(".css") ? type === "text/css" : ["text/javascript", "application/javascript"].includes(type);
+    const valid = path.endsWith(".css")
+      ? type === "text/css"
+      : ["text/javascript", "application/javascript"].includes(type);
     if (!response.ok || !valid) throw new Error(path);
     const source = await response.text();
     if (!source.trim()) throw new Error(path);
@@ -921,12 +1074,9 @@
   }
 
   async function standaloneBody({ host, css, script, assets }, signal) {
-    if (localFile) return assets(path => new URL(path, document.baseURI).href);
-    const [style, code] = await Promise.all([
-      css ? readAsset(css, signal) : "", readAsset(script, signal)
-    ]);
-    return (style ? "<style>\n" + style + "</style>\n" : "") +
-      host + "\n<script>\n" + code + "</script>";
+    if (localFile) return assets((path) => new URL(path, document.baseURI).href);
+    const [style, code] = await Promise.all([css ? readAsset(css, signal) : "", readAsset(script, signal)]);
+    return (style ? "<style>\n" + style + "</style>\n" : "") + host + "\n<script>\n" + code + "</script>";
   }
 
   download.onclick = async () => {
@@ -938,17 +1088,22 @@
     try {
       const body = await standaloneBody(exported, controller.signal);
       if (!dialog.open || controller.signal.aborted) return;
-      const html = '<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n' +
+      const html =
+        '<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n' +
         '<meta name="viewport" content="width=device-width, initial-scale=1">\n' +
-        '<meta name="color-scheme" content="light dark">\n<title>' + title +
-        '</title>\n</head>\n<body style="margin:0">\n' + body + '\n</body>\n</html>\n';
+        '<meta name="color-scheme" content="light dark">\n<title>' +
+        title +
+        '</title>\n</head>\n<body style="margin:0">\n' +
+        body +
+        "\n</body>\n</html>\n";
       const link = document.createElement("a");
       link.href = URL.createObjectURL(new Blob([html], { type: "text/html" }));
       link.download = name + ".html";
       link.click();
       setTimeout(() => URL.revokeObjectURL(link.href), 1000);
     } catch {
-      if (!controller.signal.aborted) status.textContent = "Couldn’t load the renderer. Copy the embed code or try again.";
+      if (!controller.signal.aborted)
+        status.textContent = "Couldn’t load the renderer. Copy the embed code or try again.";
     } finally {
       dialog.removeEventListener("close", cancel);
       controller.abort();
@@ -956,7 +1111,9 @@
     }
   };
 
-  system.addEventListener("change", () => { if (!manualTheme) setTheme(); });
+  system.addEventListener("change", () => {
+    if (!manualTheme) setTheme();
+  });
   document.addEventListener("visibilitychange", sampleRanges);
   dialog.addEventListener("close", sampleRanges);
   reduced.addEventListener("change", sampleRanges);

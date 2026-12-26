@@ -1,38 +1,58 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const { readFile } = require("node:fs/promises");
-const { gallery, open, visit, url, prefix, renderers, download, configFrom, exportConfig } = require("./fixture.cjs");
+const {
+  gallery,
+  open,
+  visit,
+  url,
+  prefix,
+  renderers,
+  download,
+  configFrom,
+  exportConfig,
+} = require("./fixture.cjs");
 
 const presets = {
   "canyon-flow": {
-    key: "layers", value: 24, uniform: "seed",
+    key: "layers",
+    value: 24,
+    uniform: "seed",
     query: "palette=twilight&erosion=125",
-    config: { palette: "twilight", erosion: 125 }
+    config: { palette: "twilight", erosion: 125 },
   },
   "shape-bokeh": {
-    key: "count", value: 20, uniform: "lights[0]",
+    key: "count",
+    value: 20,
+    uniform: "lights[0]",
     query: "blur=20-90",
-    config: { blur: [20, 90] }
+    config: { blur: [20, 90] },
   },
   "shape-field": {
-    key: "count", value: 8, uniform: "placement[0]",
+    key: "count",
+    value: 8,
+    uniform: "placement[0]",
     query: "grain=35&depth=0-125&scale=80&speed=60-150",
-    config: { grain: 35, depth: [0, 125], scale: [80, 80], speed: [60, 150] }
+    config: { grain: 35, depth: [0, 125], scale: [80, 80], speed: [60, 150] },
   },
   "shape-canvas": {
-    key: "overlap", value: 100, uniform: "washes[0]",
+    key: "overlap",
+    value: 100,
+    uniform: "washes[0]",
     query: "shapes=circle&tension=1-30",
-    config: { tension: [1, 30], shapes: ["trapezium"], curved: true }
+    config: { tension: [1, 30], shapes: ["trapezium"], curved: true },
   },
-  "kaleidoscope": {
-    key: "folds", value: 6, uniform: "t",
+  kaleidoscope: {
+    key: "folds",
+    value: 6,
+    uniform: "t",
     query: "blur=2.5&hue=5-250&saturation=65-125&speed=75&scale=80-160",
-    config: { blur: 2.5, hue: [5, 250], saturation: [65, 125], speed: [75, 75], scale: [80, 160] }
-  }
+    config: { blur: 2.5, hue: [5, 250], saturation: [65, 125], speed: [75, 75], scale: [80, 160] },
+  },
 };
 
 function readStart(target, uniform) {
-  return target.evaluate(key => {
+  return target.evaluate((key) => {
     const gl = document.querySelector("canvas").getContext("webgl");
     const program = gl.getParameter(gl.CURRENT_PROGRAM);
     const value = gl.getUniform(program, gl.getUniformLocation(program, key));
@@ -42,7 +62,7 @@ function readStart(target, uniform) {
 
 for (const name of renderers) {
   const { key, value, uniform, query, config } = presets[name];
-  test(name + " README preset exports the documented configuration", async t => {
+  test(name + " README preset exports the documented configuration", async (t) => {
     const doc = await readFile(name + "/README.md", "utf8");
     const galleryUrl = "https://forbish.github.io" + prefix + "#" + name;
     assert.ok(doc.includes("(" + galleryUrl + ")"));
@@ -52,7 +72,7 @@ for (const name of renderers) {
     assert.deepEqual(await exportConfig(page), configFrom(doc));
   });
 
-  test(name + " exports runnable, configured HTML without the harness", async t => {
+  test(name + " exports runnable, configured HTML without the harness", async (t) => {
     const page = await gallery(t, name + "?theme=dark&paused=1&" + query);
     const input = page.locator("#control-" + key);
     await input.fill(String(value));
@@ -68,34 +88,39 @@ for (const name of renderers) {
     assert.ok(!html.includes("<script defer src="));
     const standalone = await page.context().newPage();
     const requests = [];
-    standalone.on("request", request => requests.push(request.url()));
+    standalone.on("request", (request) => requests.push(request.url()));
     await standalone.setContent(html);
     await standalone.waitForSelector("canvas");
-    const saved = await standalone.locator("[data-config]").evaluate(el => JSON.parse(el.dataset.config));
+    const saved = await standalone.locator("[data-config]").evaluate((el) => JSON.parse(el.dataset.config));
     const seed = new URLSearchParams(page.url().split("?")[1]).get("seed");
     assert.match(seed, /^[0-9]+$/);
     assert.deepEqual(saved, { seed: Number(seed), theme: "dark", paused: true, [key]: value, ...config });
-    if (name === "kaleidoscope") assert.equal(await standalone.locator("canvas").evaluate(c => c.style.filter), "blur(2.5px)");
+    if (name === "kaleidoscope")
+      assert.equal(await standalone.locator("canvas").evaluate((c) => c.style.filter), "blur(2.5px)");
     await standalone.waitForFunction(() => {
       const gl = document.querySelector("canvas").getContext("webgl");
       return gl && gl.getParameter(gl.CURRENT_PROGRAM);
     });
-    assert.deepEqual(await readStart(standalone, uniform), await readStart(page.frames().at(-1), uniform), name);
+    assert.deepEqual(
+      await readStart(standalone, uniform),
+      await readStart(page.frames().at(-1), uniform),
+      name
+    );
     assert.deepEqual(requests, []);
     await page.keyboard.press("Escape");
     await page.click("#reset");
     assert.notEqual(await input.inputValue(), String(value));
     await page.getByRole("button", { name: "Reload" }).click();
     await page.setViewportSize({ width: 320, height: 480 });
-    assert.ok(await page.locator("#panel").evaluate(el => el.scrollWidth <= el.clientWidth));
+    assert.ok(await page.locator("#panel").evaluate((el) => el.scrollWidth <= el.clientWidth));
   });
 }
 
-test("jsDelivr pins both assets to the release commit and keeps downloads local", async t => {
+test("jsDelivr pins both assets to the release commit and keeps downloads local", async (t) => {
   const page = await open(t);
   const commit = "a".repeat(40);
   const cdn = "https://cdn.jsdelivr.net/gh/forbish/dynamic-backgrounds@" + commit + "/";
-  await page.route("https://cdn.jsdelivr.net/**", route => route.abort());
+  await page.route("https://cdn.jsdelivr.net/**", (route) => route.abort());
   for (const name of renderers) {
     await visit(page, name);
     await page.click("#export");
@@ -104,7 +129,7 @@ test("jsDelivr pins both assets to the release commit and keeps downloads local"
     assert.ok(code.includes(cdn + path + ".js"));
     assert.equal(code.includes(cdn + path + ".css"), name !== "kaleidoscope");
     const embed = await page.context().newPage();
-    await embed.route("https://cdn.jsdelivr.net/**", async route => {
+    await embed.route("https://cdn.jsdelivr.net/**", async (route) => {
       const source = route.request().url();
       if (!source.startsWith(cdn + path + ".")) return route.abort();
       const response = await page.request.get(url(source.slice(cdn.length)));
@@ -113,7 +138,7 @@ test("jsDelivr pins both assets to the release commit and keeps downloads local"
     await embed.goto(url("/embed.html"));
     await embed.setContent("<!doctype html><body>" + code + "</body>");
     await embed.waitForSelector("canvas");
-    assert.equal(await embed.locator("canvas").evaluate(c => getComputedStyle(c).width), "800px");
+    assert.equal(await embed.locator("canvas").evaluate((c) => getComputedStyle(c).width), "800px");
     await embed.close();
     const html = await download(page);
     assert.ok(!html.includes("cdn.jsdelivr.net"));
@@ -123,9 +148,9 @@ test("jsDelivr pins both assets to the release commit and keeps downloads local"
   }
 });
 
-test("an unpublished background only offers relative URLs", async t => {
+test("an unpublished background only offers relative URLs", async (t) => {
   const page = await gallery(t, "shape-field");
-  await page.locator("#wallpaper option:checked").evaluate(option => {
+  await page.locator("#wallpaper option:checked").evaluate((option) => {
     delete option.dataset.release;
     delete option.dataset.cdn;
   });
@@ -136,10 +161,10 @@ test("an unpublished background only offers relative URLs", async t => {
   assert.ok(snippet.includes("./shape-field/shape-field.css"));
 });
 
-test("self-hosted embeds follow host themes and downloads use the gallery prefix", async t => {
+test("self-hosted embeds follow host themes and downloads use the gallery prefix", async (t) => {
   const page = await open(t);
   const fetched = [];
-  page.on("request", request => {
+  page.on("request", (request) => {
     if (request.resourceType() === "fetch") fetched.push(request.url());
   });
   for (const name of renderers) {
@@ -156,7 +181,7 @@ test("self-hosted embeds follow host themes and downloads use the gallery prefix
     await embed.setContent("<!doctype html><body>" + code + "</body>");
     await embed.waitForSelector("canvas");
     for (const mode of ["dark", "light"]) {
-      await embed.evaluate(mode => document.documentElement.dataset.theme = mode, mode);
+      await embed.evaluate((mode) => (document.documentElement.dataset.theme = mode), mode);
       await embed.waitForSelector("." + name + '[data-theme="' + mode + '"]', { state: "attached" });
     }
     await embed.evaluate(() => {
@@ -164,31 +189,36 @@ test("self-hosted embeds follow host themes and downloads use the gallery prefix
       document.documentElement.style.colorScheme = "dark";
     });
     await embed.waitForSelector("." + name + '[data-theme="dark"]', { state: "attached" });
-    assert.equal(await embed.locator("canvas").evaluate(c => getComputedStyle(c).width), "800px");
+    assert.equal(await embed.locator("canvas").evaluate((c) => getComputedStyle(c).width), "800px");
     await embed.close();
     fetched.length = 0;
     assert.ok(!(await download(page)).includes("data-config="));
     const paths = name === "kaleidoscope" ? [".js"] : [".css", ".js"];
-    assert.deepEqual(fetched.sort(), paths.map(ext => url() + name + "/" + name + ext));
+    assert.deepEqual(
+      fetched.sort(),
+      paths.map((ext) => url() + name + "/" + name + ext)
+    );
     assert.ok((await page.inputValue("#snippet")).includes("./" + name + "/" + name + ".js"));
     await page.keyboard.press("Escape");
   }
 });
 
-test("Save HTML rejects a successful HTML fallback in place of JavaScript", async t => {
+test("Save HTML rejects a successful HTML fallback in place of JavaScript", async (t) => {
   const page = await gallery(t, "kaleidoscope?curved=1");
   await page.click("#export");
   assert.ok(!(await page.inputValue("#snippet")).includes('"curved"'));
-  await page.route("**/kaleidoscope.js", route => route.fulfill({ contentType: "text/html", body: "<html></html>" }));
+  await page.route("**/kaleidoscope.js", (route) =>
+    route.fulfill({ contentType: "text/html", body: "<html></html>" })
+  );
   await page.click("#download");
   await page.waitForSelector("#export-status:text('Couldn’t load')");
   assert.ok(await page.isEnabled("#download"));
 });
 
-test("closing export cancels a pending download and allows retry", async t => {
+test("closing export cancels a pending download and allows retry", async (t) => {
   const page = await gallery(t, "kaleidoscope");
   await page.click("#export");
-  const pending = new Promise(resolve => page.route("**/kaleidoscope.js", resolve, { times: 1 }));
+  const pending = new Promise((resolve) => page.route("**/kaleidoscope.js", resolve, { times: 1 }));
   await page.click("#download");
   const route = await pending;
   assert.ok(await page.isDisabled("#published"));
@@ -200,9 +230,13 @@ test("closing export cancels a pending download and allows retry", async t => {
   assert.ok((await download(page)).includes('class="kaleidoscope"'));
 });
 
-test("seed lock is optional and copy link shares the selected gallery settings", async t => {
+test("seed lock is optional and copy link shares the selected gallery settings", async (t) => {
   const page = await open(t);
-  await page.addInitScript(() => { navigator.clipboard.writeText = async text => { window.copied = text; }; });
+  await page.addInitScript(() => {
+    navigator.clipboard.writeText = async (text) => {
+      window.copied = text;
+    };
+  });
   await visit(page, "canyon-flow?theme=dark&seed=0");
   await page.click("#export");
   assert.ok(await page.isChecked("#lock-seed"));

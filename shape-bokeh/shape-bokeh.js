@@ -29,8 +29,11 @@ SOFTWARE.
   const inGallery = parent !== window && query.has("preview");
   let initialConfig;
   if (host.dataset.config) {
-    try { initialConfig = JSON.parse(host.dataset.config); }
-    catch (error) { console.warn("Invalid Shape Bokeh configuration.", error); }
+    try {
+      initialConfig = JSON.parse(host.dataset.config);
+    } catch (error) {
+      console.warn("Invalid Shape Bokeh configuration.", error);
+    }
   }
   const startSeed = inGallery && query.has("seed") ? Number(query.get("seed")) : initialConfig?.seed;
   const seeded = Number.isInteger(startSeed) && startSeed >= 0 && startSeed <= 0xffffffff;
@@ -39,35 +42,65 @@ SOFTWARE.
   function unitRandom() {
     if (!seeded) return Math.random();
     state = (state + 0x6d2b79f5) | 0;
-    let n = Math.imul(state ^ state >>> 15, state | 1);
-    n ^= n + Math.imul(n ^ n >>> 7, n | 61);
-    return ((n ^ n >>> 14) >>> 0) / 4294967296;
+    let n = Math.imul(state ^ (state >>> 15), state | 1);
+    n ^= n + Math.imul(n ^ (n >>> 7), n | 61);
+    return ((n ^ (n >>> 14)) >>> 0) / 4294967296;
   }
 
-  const blades = { triangle: 3, diamond: 4, pentagon: 5, hexagon: 6, heptagon: 7, octagon: 8, nonagon: 9, decagon: 10 };
+  const blades = {
+    triangle: 3,
+    diamond: 4,
+    pentagon: 5,
+    hexagon: 6,
+    heptagon: 7,
+    octagon: 8,
+    nonagon: 9,
+    decagon: 10,
+  };
   const apertures = {
-    circle: "Circle", oval: "Oval", triangle: "Triangle", square: "Square", diamond: "Diamond",
-    pentagon: "Pentagon", hexagon: "Hexagon", heptagon: "Heptagon", octagon: "Octagon",
-    nonagon: "Nonagon", decagon: "Decagon", heart: "Heart",
-    star: "Star", flower: "Flower", cross: "Cross"
+    circle: "Circle",
+    oval: "Oval",
+    triangle: "Triangle",
+    square: "Square",
+    diamond: "Diamond",
+    pentagon: "Pentagon",
+    hexagon: "Hexagon",
+    heptagon: "Heptagon",
+    octagon: "Octagon",
+    nonagon: "Nonagon",
+    decagon: "Decagon",
+    heart: "Heart",
+    star: "Star",
+    flower: "Flower",
+    cross: "Cross",
   };
   const contours = { circle: 0, square: 1, heart: 2, star: 3, oval: 4, flower: 5, cross: 6 };
   const palettes = {
-    original: "Original", paper: "Paper", spectrum: "Spectrum", estuary: "Estuary", canyon: "Canyon", twilight: "Twilight", alpine: "Alpine",
-    aurora: "Aurora", magma: "Magma", lagoon: "Lagoon", rose: "Rose", custom: "Custom"
+    original: "Original",
+    paper: "Paper",
+    spectrum: "Spectrum",
+    estuary: "Estuary",
+    canyon: "Canyon",
+    twilight: "Twilight",
+    alpine: "Alpine",
+    aurora: "Aurora",
+    magma: "Magma",
+    lagoon: "Lagoon",
+    rose: "Rose",
+    custom: "Custom",
   };
   // Five stops per palette, from low to high.
   const ramps = {
-    paper: [.10,.13,.18, .21,.20,.21, .54,.55,.58, .82,.84,.87, .96,.92,.89],
-    spectrum: [.38,.19,.94, .05,.65,.99, .1,.84,.56, 1,.78,.1, .98,.19,.38],
-    estuary: [.12,.33,.43, .27,.63,.65, .69,.82,.69, .96,.86,.65, .86,.46,.32],
-    canyon: [.28,.16,.28, .61,.25,.27, .86,.46,.29, .98,.72,.45, 1,.92,.71],
-    twilight: [.14,.15,.37, .27,.36,.64, .57,.53,.8, .89,.66,.8, 1,.86,.72],
-    alpine: [.04,.19,.23, .12,.39,.33, .47,.65,.4, .79,.82,.63, .96,.99,1],
-    aurora: [.11,.04,.29, .32,.14,.62, .1,.46,.74, .05,.83,.68, .81,1,.54],
-    magma: [.09,.04,.15, .38,.06,.25, .8,.09,.14, 1,.47,.04, 1,.94,.39],
-    lagoon: [.01,.12,.32, .02,.36,.62, .03,.69,.78, .45,.9,.8, 1,.94,.74],
-    rose: [.22,.09,.29, .5,.17,.42, .81,.36,.53, .99,.66,.64, 1,.91,.78]
+    paper: [0.1, 0.13, 0.18, 0.21, 0.2, 0.21, 0.54, 0.55, 0.58, 0.82, 0.84, 0.87, 0.96, 0.92, 0.89],
+    spectrum: [0.38, 0.19, 0.94, 0.05, 0.65, 0.99, 0.1, 0.84, 0.56, 1, 0.78, 0.1, 0.98, 0.19, 0.38],
+    estuary: [0.12, 0.33, 0.43, 0.27, 0.63, 0.65, 0.69, 0.82, 0.69, 0.96, 0.86, 0.65, 0.86, 0.46, 0.32],
+    canyon: [0.28, 0.16, 0.28, 0.61, 0.25, 0.27, 0.86, 0.46, 0.29, 0.98, 0.72, 0.45, 1, 0.92, 0.71],
+    twilight: [0.14, 0.15, 0.37, 0.27, 0.36, 0.64, 0.57, 0.53, 0.8, 0.89, 0.66, 0.8, 1, 0.86, 0.72],
+    alpine: [0.04, 0.19, 0.23, 0.12, 0.39, 0.33, 0.47, 0.65, 0.4, 0.79, 0.82, 0.63, 0.96, 0.99, 1],
+    aurora: [0.11, 0.04, 0.29, 0.32, 0.14, 0.62, 0.1, 0.46, 0.74, 0.05, 0.83, 0.68, 0.81, 1, 0.54],
+    magma: [0.09, 0.04, 0.15, 0.38, 0.06, 0.25, 0.8, 0.09, 0.14, 1, 0.47, 0.04, 1, 0.94, 0.39],
+    lagoon: [0.01, 0.12, 0.32, 0.02, 0.36, 0.62, 0.03, 0.69, 0.78, 0.45, 0.9, 0.8, 1, 0.94, 0.74],
+    rose: [0.22, 0.09, 0.29, 0.5, 0.17, 0.42, 0.81, 0.36, 0.53, 0.99, 0.66, 0.64, 1, 0.91, 0.78],
   };
   const ranges = {
     palette: { label: "Palette", options: palettes, ramps, value: "original" },
@@ -75,11 +108,23 @@ SOFTWARE.
     high: { label: "Colour B", type: "color", value: "#ffac75", when: { palette: ["custom"] } },
     aperture: { label: "Aperture", options: apertures, value: "circle" },
     points: { label: "Points", min: 3, max: 12, step: 1, value: 5, when: { aperture: ["star"] } },
-    radius: { label: "Corner radius", min: 0, max: 100, step: 1, value: 15, unit: "%", when: { aperture: ["square", "star", "cross", ...Object.keys(blades)] } },
+    radius: {
+      label: "Corner radius",
+      min: 0,
+      max: 100,
+      step: 1,
+      value: 15,
+      unit: "%",
+      when: { aperture: ["square", "star", "cross", ...Object.keys(blades)] },
+    },
     starburst: { label: "Starburst", min: 0, max: 100, step: 1, value: 0, unit: "%" },
     burstScale: { label: "Starburst scale", min: 0, max: 200, step: 5, value: [50, 120], unit: "%" },
-    origin: { label: "Ray origin", type: "point", value: [0, 0],
-      aliases: { centre: [0,0], ne: [62,62], nw: [-62,62], se: [62,-62], sw: [-62,-62] } },
+    origin: {
+      label: "Ray origin",
+      type: "point",
+      value: [0, 0],
+      aliases: { centre: [0, 0], ne: [62, 62], nw: [-62, 62], se: [62, -62], sw: [-62, -62] },
+    },
     speed: { label: "Speed", min: 5, max: 300, step: 5, value: [35, 100], unit: "%" },
     drift: { label: "Drift rate", min: 0, max: 500, step: 5, value: 100, unit: "%" },
     scale: { label: "Light scale", min: 0, max: 250, step: 5, value: [30, 140], unit: "%" },
@@ -87,13 +132,26 @@ SOFTWARE.
     count: { label: "Lights", min: 1, max: 48, step: 1, value: 32 },
     glow: { label: "Glow", min: 0, max: 200, step: 5, value: 100, unit: "%" },
     contrast: { label: "Contrast", min: 0, max: 200, step: 5, value: 100, unit: "%" },
-    colour: { legacy: true, when: { palette: ["paper"] }, label: "Legacy colour", min: 0, max: 400, step: 5, value: 100, unit: "%" },
-    grain: { label: "Grain", min: 0, max: 200, step: 5, value: 70, unit: "%" }
+    colour: {
+      legacy: true,
+      when: { palette: ["paper"] },
+      label: "Legacy colour",
+      min: 0,
+      max: 400,
+      step: 5,
+      value: 100,
+      unit: "%",
+    },
+    grain: { label: "Grain", min: 0, max: 200, step: 5, value: 70, unit: "%" },
   };
-  const rgb = hex => hex.slice(1).match(/../g).map(pair => parseInt(pair, 16) / 255);
+  const rgb = (hex) =>
+    hex
+      .slice(1)
+      .match(/../g)
+      .map((pair) => parseInt(pair, 16) / 255);
   ranges.palette.ramps = {
     original: [...rgb(ranges.low.value), ...rgb(ranges.high.value)],
-    ...ramps
+    ...ramps,
   };
   const fields = Object.entries(ranges);
   const settings = Object.fromEntries(fields.map(([key, range]) => [key, range.value]));
@@ -101,7 +159,10 @@ SOFTWARE.
   const canvas = document.createElement("canvas");
   canvas.setAttribute("aria-hidden", "true");
   const gl = canvas.getContext("webgl", { antialias: false, depth: false, stencil: false, alpha: false });
-  let draw, frame, last, inspected = false;
+  let draw,
+    frame,
+    last,
+    inspected = false;
   let paused = inGallery; // Wait for the gallery’s first configuration before advancing.
   const lights = [];
   const lightData = new Float32Array(ranges.count.max * 4);
@@ -111,17 +172,24 @@ SOFTWARE.
     lights.length = 0;
     for (let i = 0; i < ranges.count.max; i++) {
       lights.push({
-        x: unitRandom() * 1.14 - .07, y: unitRandom() * 1.14 - .07,
-        phase: unitRandom() * 6.28, angle: unitRandom() * 6.28,
-        size: unitRandom() ** 1.6, focus: unitRandom(), pace: unitRandom()
+        x: unitRandom() * 1.14 - 0.07,
+        y: unitRandom() * 1.14 - 0.07,
+        phase: unitRandom() * 6.28,
+        angle: unitRandom() * 6.28,
+        size: unitRandom() ** 1.6,
+        focus: unitRandom(),
+        pace: unitRandom(),
       });
       lights[i].focusPhase = lights[i].phase;
     }
   }
 
   function visibleLights() {
-    return settings.contrast > 0 && settings.glow > 0 &&
-      (settings.scale[1] > 0 || (settings.starburst > 0 && settings.burstScale[1] > 0));
+    return (
+      settings.contrast > 0 &&
+      settings.glow > 0 &&
+      (settings.scale[1] > 0 || (settings.starburst > 0 && settings.burstScale[1] > 0))
+    );
   }
 
   // The lens breathes slowly. Keep each light's position and depth stable
@@ -132,17 +200,17 @@ SOFTWARE.
       // A zero step refreshes bounds after configuration or a new scene.
       if (!dt) {
         l.speed = sample(settings.speed, l.pace);
-        l.radius = .105 * sample(settings.scale, l.size);
+        l.radius = 0.105 * sample(settings.scale, l.size);
       }
-      const step = dt * l.speed * .12;
+      const step = dt * l.speed * 0.12;
       l.phase += step;
       const k = 4 * i;
-      lightData[k] = l.x + .11 * Math.sin(l.phase + l.angle);
-      lightData[k + 1] = l.y + .13 * Math.cos(.83 * l.phase + l.angle);
+      lightData[k] = l.x + 0.11 * Math.sin(l.phase + l.angle);
+      lightData[k + 1] = l.y + 0.13 * Math.cos(0.83 * l.phase + l.angle);
       if (dt && !settings.drift) continue;
-      l.focusPhase += step * settings.drift / 100;
-      const focus = .68 * l.focus + .16 * (1 + Math.sin(l.focusPhase * .73 + l.angle));
-      lightData[k + 2] = l.radius * (.82 + .36 * focus);
+      l.focusPhase += (step * settings.drift) / 100;
+      const focus = 0.68 * l.focus + 0.16 * (1 + Math.sin(l.focusPhase * 0.73 + l.angle));
+      lightData[k + 2] = l.radius * (0.82 + 0.36 * focus);
       lightData[k + 3] = sample(settings.blur, focus);
     }
   }
@@ -322,11 +390,17 @@ SOFTWARE.
 
     function setPalette(day) {
       const original = settings.palette === "original";
-      const colours = settings.palette === "spectrum" || settings.palette === "paper" ? null : ramps[settings.palette];
+      const colours =
+        settings.palette === "spectrum" || settings.palette === "paper" ? null : ramps[settings.palette];
       if (colours) gl.uniform3fv(stops, colours);
-      gl.uniform4f(tintA, ...rgb(original ? ranges.low.value : settings.low), colours ? 2 : Number(original || settings.palette === "custom"));
+      gl.uniform4f(
+        tintA,
+        ...rgb(original ? ranges.low.value : settings.low),
+        colours ? 2 : Number(original || settings.palette === "custom")
+      );
       gl.uniform4f(tintB, ...rgb(original ? ranges.high.value : settings.high), settings.contrast / 100);
-      const colour = settings.palette === "spectrum" ? 4 : settings.palette === "paper" ? settings.colour / 100 : 1;
+      const colour =
+        settings.palette === "spectrum" ? 4 : settings.palette === "paper" ? settings.colour / 100 : 1;
       gl.uniform4f(style, Number(day), settings.glow / 100, colour, settings.grain / 100);
     }
 
@@ -334,14 +408,20 @@ SOFTWARE.
       gl.uniform3f(lens, contours[settings.aperture] ?? 7, settings.radius / 100, settings.starburst / 100);
       const [x, y] = settings.origin;
       gl.uniform2f(rayMetrics, 1.1 / Math.sqrt(innerWidth * innerHeight), Math.hypot(x, y) / 100);
-      gl.uniform4f(burst, settings.burstScale[0] * .00105, settings.burstScale[1] * .00105, x / 100, y / 100);
+      gl.uniform4f(
+        burst,
+        settings.burstScale[0] * 0.00105,
+        settings.burstScale[1] * 0.00105,
+        x / 100,
+        y / 100
+      );
       const sides = blades[settings.aperture];
       const angle = Math.PI / (sides || settings.points);
       if (sides) {
-        const radius = Math.sqrt(2 * angle / Math.sin(2 * angle));
+        const radius = Math.sqrt((2 * angle) / Math.sin(2 * angle));
         gl.uniform3f(star, angle, radius * Math.cos(angle), radius * Math.sin(angle));
       } else {
-        gl.uniform3f(star, angle, .52 * Math.cos(angle) - 1, .52 * Math.sin(angle));
+        gl.uniform3f(star, angle, 0.52 * Math.cos(angle) - 1, 0.52 * Math.sin(angle));
       }
     }
 
@@ -367,7 +447,10 @@ SOFTWARE.
   // Measure delivered frames after throttling. Ignore isolated stalls and allow
   // normal frame quantization on displays that don't divide evenly into our cap.
   let frameBudget = 0;
-  let quality = 0, windowMs = 0, samples = 0, healthy = 0;
+  let quality = 0,
+    windowMs = 0,
+    samples = 0,
+    healthy = 0;
   function adjustResolution(ms) {
     windowMs += Math.min(ms, 150);
     samples++;
@@ -387,8 +470,8 @@ SOFTWARE.
     // Carry fractional refresh intervals so 30 Hz can deliver 24 fps.
     const interval = 1000 / 24;
     const budget = now - last + frameBudget;
-    if (budget < interval - .25) return;
-    frameBudget = Math.max(0, Math.min(interval - .5, budget - interval));
+    if (budget < interval - 0.25) return;
+    frameBudget = Math.max(0, Math.min(interval - 0.5, budget - interval));
     const dt = Math.min(100, now - last) / 1000;
     const resizeFrame = adjustResolution(now - last);
     last = now;
@@ -402,8 +485,10 @@ SOFTWARE.
     const light = host.dataset.theme === "light";
     canvas.hidden = !draw;
     if (!draw) return;
-    const scale = (1 - .15 * quality) * Math.min(devicePixelRatio, 1.5, Math.sqrt(4000000 / (innerWidth * innerHeight)));
-    const w = Math.max(1, Math.floor(innerWidth * scale)), h = Math.max(1, Math.floor(innerHeight * scale));
+    const scale =
+      (1 - 0.15 * quality) * Math.min(devicePixelRatio, 1.5, Math.sqrt(4000000 / (innerWidth * innerHeight)));
+    const w = Math.max(1, Math.floor(innerWidth * scale)),
+      h = Math.max(1, Math.floor(innerHeight * scale));
     if (canvas.width !== w || canvas.height !== h) {
       canvas.width = w;
       canvas.height = h;
@@ -428,7 +513,7 @@ SOFTWARE.
         const pair = typeof value === "string" ? range.aliases[value] : value;
         if (Array.isArray(pair) && pair.length === 2 && pair.every(Number.isFinite)) {
           const scale = Math.max(1, Math.hypot(...pair) / 100);
-          settings[key] = pair.map(n => n / scale);
+          settings[key] = pair.map((n) => n / scale);
         }
         continue;
       }
@@ -440,10 +525,11 @@ SOFTWARE.
         if (typeof value === "string" && Object.hasOwn(range.options, value)) settings[key] = value;
         continue;
       }
-      const clamp = n => Math.max(range.min, Math.min(range.max, Math.round(n)));
+      const clamp = (n) => Math.max(range.min, Math.min(range.max, Math.round(n)));
       if (Array.isArray(range.value)) {
         const pair = Array.isArray(value) ? value : [value, value];
-        if (pair.length === 2 && pair.every(Number.isFinite)) settings[key] = pair.map(clamp).sort((a, b) => a - b);
+        if (pair.length === 2 && pair.every(Number.isFinite))
+          settings[key] = pair.map(clamp).sort((a, b) => a - b);
       } else if (Number.isFinite(value)) settings[key] = clamp(value);
     }
     if (typeof values.paused === "boolean") paused = values.paused;
@@ -458,8 +544,11 @@ SOFTWARE.
   function start() {
     draw = null;
     if (gl && !gl.isContextLost()) {
-      try { draw = renderer(); }
-      catch (error) { console.warn("Shape Bokeh is using CSS.", error); }
+      try {
+        draw = renderer();
+      } catch (error) {
+        console.warn("Shape Bokeh is using CSS.", error);
+      }
     }
     refresh();
     if (inspected) describe();
@@ -476,7 +565,7 @@ SOFTWARE.
           samples.blur.push(100 * lightData[i * 4 + 3]);
           if (settings.starburst) {
             // Same per-light fraction as the shader's raySize.
-            samples.burstScale.push(100 * sample(settings.burstScale, (i * .75487766 + .17) % 1));
+            samples.burstScale.push(100 * sample(settings.burstScale, (i * 0.75487766 + 0.17) % 1));
           }
         }
         parent.postMessage({ type: "wallpaper:samples", samples }, "*");
@@ -497,7 +586,10 @@ SOFTWARE.
   if (initialConfig) configure(initialConfig);
   shuffle();
   host.append(canvas);
-  canvas.addEventListener("webglcontextlost", event => { event.preventDefault(); start(); });
+  canvas.addEventListener("webglcontextlost", (event) => {
+    event.preventDefault();
+    start();
+  });
   canvas.addEventListener("webglcontextrestored", start);
   addEventListener("resize", refresh);
   document.addEventListener("visibilitychange", refresh);
@@ -527,7 +619,8 @@ SOFTWARE.
     host.dataset.theme = pageTheme();
     if (inGallery) return;
     const observer = new MutationObserver(syncTheme);
-    for (const el of parents) observer.observe(el, { attributeFilter: ["data-theme", "data-bs-theme", "class", "style"] });
+    for (const el of parents)
+      observer.observe(el, { attributeFilter: ["data-theme", "data-bs-theme", "class", "style"] });
     dark.addEventListener("change", syncTheme);
   }
   followTheme();

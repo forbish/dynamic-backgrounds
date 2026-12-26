@@ -29,8 +29,11 @@ SOFTWARE.
   const inGallery = parent !== window && query.has("preview");
   let initialConfig;
   if (root.dataset.config) {
-    try { initialConfig = JSON.parse(root.dataset.config); }
-    catch (error) { console.warn("Invalid Shape Field configuration.", error); }
+    try {
+      initialConfig = JSON.parse(root.dataset.config);
+    } catch (error) {
+      console.warn("Invalid Shape Field configuration.", error);
+    }
   }
   const startSeed = inGallery && query.has("seed") ? Number(query.get("seed")) : initialConfig?.seed;
   const seeded = Number.isInteger(startSeed) && startSeed >= 0 && startSeed <= 0xffffffff;
@@ -39,52 +42,75 @@ SOFTWARE.
   function unitRandom() {
     if (!seeded) return Math.random();
     state = (state + 0x6d2b79f5) | 0;
-    let n = Math.imul(state ^ state >>> 15, state | 1);
-    n ^= n + Math.imul(n ^ n >>> 7, n | 61);
-    return ((n ^ n >>> 14) >>> 0) / 4294967296;
+    let n = Math.imul(state ^ (state >>> 15), state | 1);
+    n ^= n + Math.imul(n ^ (n >>> 7), n | 61);
+    return ((n ^ (n >>> 14)) >>> 0) / 4294967296;
   }
 
   const canvas = document.createElement("canvas");
   const gl = canvas.getContext("webgl", {
-    alpha: false, antialias: false, depth: false, stencil: false,
-    powerPreference: "low-power"
+    alpha: false,
+    antialias: false,
+    depth: false,
+    stencil: false,
+    powerPreference: "low-power",
   });
   const isDark = () => root.dataset.theme === "dark";
   let draw;
 
   const palettes = {
-    original: "Original", paper: "Paper", spectrum: "Spectrum", estuary: "Estuary", canyon: "Canyon", twilight: "Twilight", alpine: "Alpine",
-    aurora: "Aurora", magma: "Magma", lagoon: "Lagoon", rose: "Rose", custom: "Custom"
+    original: "Original",
+    paper: "Paper",
+    spectrum: "Spectrum",
+    estuary: "Estuary",
+    canyon: "Canyon",
+    twilight: "Twilight",
+    alpine: "Alpine",
+    aurora: "Aurora",
+    magma: "Magma",
+    lagoon: "Lagoon",
+    rose: "Rose",
+    custom: "Custom",
   };
   // Five stops per palette, from low to high.
   const ramps = {
-    paper: [.10,.13,.18, .21,.20,.21, .54,.55,.58, .82,.84,.87, .96,.92,.89],
-    spectrum: [.38,.19,.94, .05,.65,.99, .1,.84,.56, 1,.78,.1, .98,.19,.38],
-    estuary: [.12,.33,.43, .27,.63,.65, .69,.82,.69, .96,.86,.65, .86,.46,.32],
-    canyon: [.28,.16,.28, .61,.25,.27, .86,.46,.29, .98,.72,.45, 1,.92,.71],
-    twilight: [.14,.15,.37, .27,.36,.64, .57,.53,.8, .89,.66,.8, 1,.86,.72],
-    alpine: [.04,.19,.23, .12,.39,.33, .47,.65,.4, .79,.82,.63, .96,.99,1],
-    aurora: [.11,.04,.29, .32,.14,.62, .1,.46,.74, .05,.83,.68, .81,1,.54],
-    magma: [.09,.04,.15, .38,.06,.25, .8,.09,.14, 1,.47,.04, 1,.94,.39],
-    lagoon: [.01,.12,.32, .02,.36,.62, .03,.69,.78, .45,.9,.8, 1,.94,.74],
-    rose: [.22,.09,.29, .5,.17,.42, .81,.36,.53, .99,.66,.64, 1,.91,.78]
+    paper: [0.1, 0.13, 0.18, 0.21, 0.2, 0.21, 0.54, 0.55, 0.58, 0.82, 0.84, 0.87, 0.96, 0.92, 0.89],
+    spectrum: [0.38, 0.19, 0.94, 0.05, 0.65, 0.99, 0.1, 0.84, 0.56, 1, 0.78, 0.1, 0.98, 0.19, 0.38],
+    estuary: [0.12, 0.33, 0.43, 0.27, 0.63, 0.65, 0.69, 0.82, 0.69, 0.96, 0.86, 0.65, 0.86, 0.46, 0.32],
+    canyon: [0.28, 0.16, 0.28, 0.61, 0.25, 0.27, 0.86, 0.46, 0.29, 0.98, 0.72, 0.45, 1, 0.92, 0.71],
+    twilight: [0.14, 0.15, 0.37, 0.27, 0.36, 0.64, 0.57, 0.53, 0.8, 0.89, 0.66, 0.8, 1, 0.86, 0.72],
+    alpine: [0.04, 0.19, 0.23, 0.12, 0.39, 0.33, 0.47, 0.65, 0.4, 0.79, 0.82, 0.63, 0.96, 0.99, 1],
+    aurora: [0.11, 0.04, 0.29, 0.32, 0.14, 0.62, 0.1, 0.46, 0.74, 0.05, 0.83, 0.68, 0.81, 1, 0.54],
+    magma: [0.09, 0.04, 0.15, 0.38, 0.06, 0.25, 0.8, 0.09, 0.14, 1, 0.47, 0.04, 1, 0.94, 0.39],
+    lagoon: [0.01, 0.12, 0.32, 0.02, 0.36, 0.62, 0.03, 0.69, 0.78, 0.45, 0.9, 0.8, 1, 0.94, 0.74],
+    rose: [0.22, 0.09, 0.29, 0.5, 0.17, 0.42, 0.81, 0.36, 0.53, 0.99, 0.66, 0.64, 1, 0.91, 0.78],
   };
-  const originalPreview = [209,213,221, 239,234,231, 244,235,227].map(n => n / 255);
-  const darkPreview = [23,31,43, 35,39,47, 53,50,53].map(n => n / 255);
+  const originalPreview = [209, 213, 221, 239, 234, 231, 244, 235, 227].map((n) => n / 255);
+  const darkPreview = [23, 31, 43, 35, 39, 47, 53, 50, 53].map((n) => n / 255);
   const ranges = {
-    palette: { label: "Palette", options: palettes, darkPreview, ramps: { original: originalPreview, ...ramps }, value: "original" },
+    palette: {
+      label: "Palette",
+      options: palettes,
+      darkPreview,
+      ramps: { original: originalPreview, ...ramps },
+      value: "original",
+    },
     low: { label: "Cool tint", type: "color", value: "#597bad", when: { palette: ["custom"] } },
     high: { label: "Warm tint", type: "color", value: "#ffac75", when: { palette: ["custom"] } },
     contrast: { label: "Contrast", min: 0, max: 200, step: 5, value: 100, unit: "%" },
-    speed:  { label: "Speed", min: 10, max: 300, step: 5, value: [100, 100], unit: "%" },
+    speed: { label: "Speed", min: 10, max: 300, step: 5, value: [100, 100], unit: "%" },
     drift: { label: "Drift rate", min: 0, max: 500, step: 5, value: 100, unit: "%" },
     motion: { label: "Sheet motion", min: 0, max: 180, step: 5, value: 100, unit: "%" },
-    depth:  { label: "Depth", min: 0, max: 180, step: 5, value: [100, 100], unit: "%" },
-    scale:  { label: "Scale", min: 30, max: 200, step: 5, value: [100, 100], unit: "%" },
-    grain:  { label: "Grain", min: 0, max: 200, step: 5, value: 100, unit: "%" },
-    count:  { label: "Impressions", min: 0, max: 10, step: 1, value: 5 }
+    depth: { label: "Depth", min: 0, max: 180, step: 5, value: [100, 100], unit: "%" },
+    scale: { label: "Scale", min: 30, max: 200, step: 5, value: [100, 100], unit: "%" },
+    grain: { label: "Grain", min: 0, max: 200, step: 5, value: 100, unit: "%" },
+    count: { label: "Impressions", min: 0, max: 10, step: 1, value: 5 },
   };
-  const rgb = hex => hex.slice(1).match(/../g).map(pair => parseInt(pair, 16) / 255);
+  const rgb = (hex) =>
+    hex
+      .slice(1)
+      .match(/../g)
+      .map((pair) => parseInt(pair, 16) / 255);
   function paperTints() {
     const stops = ramps[settings.palette];
     return stops ? [stops.slice(0, 3), stops.slice(-3)] : [rgb(settings.low), rgb(settings.high)];
@@ -97,9 +123,17 @@ SOFTWARE.
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   // Initial [progress, vertical position] pairs spread the moving relief
   // over the whole composition while the first set of paths gets underway.
-  const starts = [[.26, .58], [.61, .83], [.39, .34], [.77, .17], [.49, .71]];
+  const starts = [
+    [0.26, 0.58],
+    [0.61, 0.83],
+    [0.39, 0.34],
+    [0.77, 0.17],
+    [0.49, 0.71],
+  ];
   // Reserve eight vectors for screen, motion and palette uniforms.
-  const count = gl ? Math.min(ranges.count.max, Math.floor((gl.getParameter(gl.MAX_FRAGMENT_UNIFORM_VECTORS) - 8) / 2)) : 0;
+  const count = gl
+    ? Math.min(ranges.count.max, Math.floor((gl.getParameter(gl.MAX_FRAGMENT_UNIFORM_VECTORS) - 8) / 2))
+    : 0;
   const vertex = `
     attribute vec2 position;
 
@@ -328,9 +362,9 @@ SOFTWARE.
   const pose = new Float32Array(5 * 4);
   const channels = [];
   function newChannel() {
-    const rate = 2 * Math.PI / (52 + unitRandom() * 61);
+    const rate = (2 * Math.PI) / (52 + unitRandom() * 61);
     const phase = 2 * Math.PI * unitRandom();
-    return t => .68 * Math.sin(t * rate + phase) + .32 * Math.sin(t * rate * 1.83 - phase);
+    return (t) => 0.68 * Math.sin(t * rate + phase) + 0.32 * Math.sin(t * rate * 1.83 - phase);
   }
 
   // Stagger the passes across the long axis. A new path only starts once
@@ -338,18 +372,25 @@ SOFTWARE.
   const positions = new Float32Array(count * 4);
   const shapes = new Float32Array(count * 4);
   const between = (min, max) => min + unitRandom() * (max - min);
-  const factor = ([lo, hi], t = .5) => (lo + (hi - lo) * t) / 100;
+  const factor = ([lo, hi], t = 0.5) => (lo + (hi - lo) * t) / 100;
   function newPass() {
     const direction = between(0, 2 * Math.PI);
     return {
-      age: 0, duration: between(42, 74),
-      pace: unitRandom(), depth: unitRandom(), scale: unitRandom(),
-      offset: between(.1, .9), y: between(.12, .88),
-      dx: .34 * Math.cos(direction), dy: .55 * Math.sin(direction),
-      angle: Math.floor(unitRandom() * 8) * Math.PI / 4, turn: between(-.75, .75),
-      lift: between(.55, .94) * (unitRandom() < .5 ? -1 : 1),
-      radius: unitRandom() < .5 ? 0 : between(330, 940),
-      span: between(350, 570), softness: between(4, 17)
+      age: 0,
+      duration: between(42, 74),
+      pace: unitRandom(),
+      depth: unitRandom(),
+      scale: unitRandom(),
+      offset: between(0.1, 0.9),
+      y: between(0.12, 0.88),
+      dx: 0.34 * Math.cos(direction),
+      dy: 0.55 * Math.sin(direction),
+      angle: (Math.floor(unitRandom() * 8) * Math.PI) / 4,
+      turn: between(-0.75, 0.75),
+      lift: between(0.55, 0.94) * (unitRandom() < 0.5 ? -1 : 1),
+      radius: unitRandom() < 0.5 ? 0 : between(330, 940),
+      span: between(350, 570),
+      softness: between(4, 17),
     };
   }
 
@@ -365,7 +406,7 @@ SOFTWARE.
       pose[slot + 1] = distance * y + 63 * pose[slot + 1];
       pose[slot + 3] = radius;
     }
-    const angle = seamAngle + .078 * pose[12];
+    const angle = seamAngle + 0.078 * pose[12];
     pose[12] = Math.cos(angle);
     pose[13] = Math.sin(angle);
     pose[15] = seamOffset * reach(pose[12], pose[13]) + 42 * pose[15];
@@ -378,15 +419,20 @@ SOFTWARE.
     passes.length = 0;
     shapes.fill(0);
     seamAngle = between(0, 2 * Math.PI);
-    seamOffset = between(-.32, .32);
+    seamOffset = between(-0.32, 0.32);
     const direction = between(0, 2 * Math.PI);
-    arcs = [0, 16].map(slot => {
+    arcs = [0, 16].map((slot) => {
       const angle = slot ? direction + between(1.5, 4.8) : direction;
-      return { slot, x: Math.cos(angle), y: Math.sin(angle),
-        radius: between(270, 1550), inset: between(.08, .64) };
+      return {
+        slot,
+        x: Math.cos(angle),
+        y: Math.sin(angle),
+        radius: between(270, 1550),
+        inset: between(0.08, 0.64),
+      };
     });
-    pose[7] = between(-1.9, -.45);
-    pose[11] = between(.45, 1.9);
+    pose[7] = between(-1.9, -0.45);
+    pose[11] = between(0.45, 1.9);
     for (let i = 0; i < pose.length; i++) {
       if (i !== 7 && i !== 11 && i !== 3 && i !== 19) channels[i] = newChannel();
     }
@@ -400,10 +446,12 @@ SOFTWARE.
   const hasImpressions = () => settings.count > 0 && settings.depth[1] > 0;
 
   function update(dt) {
-    elapsed += dt * factor(settings.speed) * settings.drift / 100;
+    elapsed += (dt * factor(settings.speed) * settings.drift) / 100;
     // A fixed sheet still needs its initial pose and any resize or settings edits.
     if (!dt || sheetMoves()) {
-      channels.forEach((channel, i) => { pose[i] = channel(elapsed) * (settings.motion / 100); });
+      channels.forEach((channel, i) => {
+        pose[i] = channel(elapsed) * (settings.motion / 100);
+      });
       layout();
     }
     updateImpressions(dt);
@@ -428,16 +476,16 @@ SOFTWARE.
       const i = passes.length;
       const pass = newPass();
       if (i < starts.length) [pass.age, pass.y] = starts[i];
-      else pass.age = between(.15, .85);
+      else pass.age = between(0.15, 0.85);
       passes.push(pass);
     }
     for (let i = 0; i < active; i++) {
       let pass = passes[i];
-      pass.age += dt * factor(settings.speed, pass.pace) / pass.duration;
+      pass.age += (dt * factor(settings.speed, pass.pace)) / pass.duration;
       if (pass.age >= 1) pass = passes[i] = newPass();
       // Keep time and seeded replacements in sync while depth is zero.
       if (!visible) continue;
-      const t = pass.age - .5;
+      const t = pass.age - 0.5;
       const angle = pass.angle + t * pass.turn;
       const j = i * 4;
       // Resolve the lane against the current count, even for passes made before a count edit.
@@ -461,7 +509,10 @@ SOFTWARE.
   // Measure delivered frames after throttling. Ignore isolated stalls and allow
   // normal frame quantization on displays that don't divide evenly into our cap.
   let frameBudget = 0;
-  let quality = 0, windowMs = 0, samples = 0, healthy = 0;
+  let quality = 0,
+    windowMs = 0,
+    samples = 0,
+    healthy = 0;
   function adjustResolution(ms) {
     windowMs += Math.min(ms, 150);
     samples++;
@@ -481,8 +532,8 @@ SOFTWARE.
     // Carry fractional refresh intervals so 30 Hz can deliver 24 fps.
     const interval = 1000 / 24;
     const budget = now - last + frameBudget;
-    if (budget < interval - .25) return;
-    frameBudget = Math.max(0, Math.min(interval - .5, budget - interval));
+    if (budget < interval - 0.25) return;
+    frameBudget = Math.max(0, Math.min(interval - 0.5, budget - interval));
     update(Math.min(now - last, 100) / 1000);
     const resizeFrame = adjustResolution(now - last);
     last = now;
@@ -502,7 +553,7 @@ SOFTWARE.
     const { clientWidth: w, clientHeight: h } = root;
     if (!w || !h) return;
     // Bound fill rate on high-DPI and ultra-wide displays.
-    const scale = (1 - .15 * quality) * Math.min(devicePixelRatio, 2, Math.sqrt(4_000_000 / (w * h)));
+    const scale = (1 - 0.15 * quality) * Math.min(devicePixelRatio, 2, Math.sqrt(4_000_000 / (w * h)));
     const width = Math.max(1, Math.round(w * scale));
     const height = Math.max(1, Math.round(h * scale));
     if (width !== canvas.width || height !== canvas.height) {
@@ -534,7 +585,7 @@ SOFTWARE.
 
   // The initial resize notification also draws the first frame.
   const resize = new ResizeObserver(refresh);
-  canvas.addEventListener("webglcontextlost", event => {
+  canvas.addEventListener("webglcontextlost", (event) => {
     event.preventDefault();
     resize.disconnect();
     cancelAnimationFrame(frame);
@@ -550,7 +601,7 @@ SOFTWARE.
   reduced.addEventListener("change", refresh);
   document.addEventListener("visibilitychange", refresh);
   function describe() {
-    const hidden = draw ? [] : Object.keys(ranges).filter(key => key !== "speed");
+    const hidden = draw ? [] : Object.keys(ranges).filter((key) => key !== "speed");
     const controls = { ...ranges, count: { ...ranges.count, max: count || ranges.count.max } };
     parent.postMessage({ type: "wallpaper:controls", ranges: controls, hidden }, "*");
   }
@@ -566,10 +617,11 @@ SOFTWARE.
         if (typeof value === "string" && Object.hasOwn(range.options, value)) settings[key] = value;
         continue;
       }
-      const clamp = n => Math.max(range.min, Math.min(range.max, Math.round(n)));
+      const clamp = (n) => Math.max(range.min, Math.min(range.max, Math.round(n)));
       if (Array.isArray(range.value)) {
         const pair = Array.isArray(value) ? value : [value, value];
-        if (pair.length === 2 && pair.every(Number.isFinite)) settings[key] = pair.map(clamp).sort((a, b) => a - b);
+        if (pair.length === 2 && pair.every(Number.isFinite))
+          settings[key] = pair.map(clamp).sort((a, b) => a - b);
       } else if (Number.isFinite(value)) settings[key] = clamp(value);
     }
     if (typeof values.paused === "boolean") paused = values.paused;
@@ -582,11 +634,12 @@ SOFTWARE.
       if (data?.type === "wallpaper:sample") {
         const samples = { speed: [], depth: [], scale: [] };
         if (sheetMoves() || !draw) samples.speed.push(100 * factor(settings.speed));
-        if (draw) for (const pass of passes) {
-          samples.speed.push(100 * factor(settings.speed, pass.pace));
-          samples.depth.push(100 * factor(settings.depth, pass.depth));
-          samples.scale.push(100 * factor(settings.scale, pass.scale));
-        }
+        if (draw)
+          for (const pass of passes) {
+            samples.speed.push(100 * factor(settings.speed, pass.pace));
+            samples.depth.push(100 * factor(settings.depth, pass.depth));
+            samples.scale.push(100 * factor(settings.scale, pass.scale));
+          }
         parent.postMessage({ type: "wallpaper:samples", samples }, "*");
         return;
       }
@@ -632,7 +685,8 @@ SOFTWARE.
     root.dataset.theme = pageTheme();
     if (inGallery) return;
     const observer = new MutationObserver(syncTheme);
-    for (const el of parents) observer.observe(el, { attributeFilter: ["data-theme", "data-bs-theme", "class", "style"] });
+    for (const el of parents)
+      observer.observe(el, { attributeFilter: ["data-theme", "data-bs-theme", "class", "style"] });
     dark.addEventListener("change", syncTheme);
   }
   followTheme();

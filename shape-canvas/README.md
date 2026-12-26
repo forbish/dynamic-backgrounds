@@ -8,22 +8,22 @@ One sheet of cloth stretches over moving shapes.
 
 Use **Export → Keep starting arrangement** to include a `seed` (0–4294967295). Playback starts from the beginning.
 
-| Control | Key | Limits | Default | What it does |
-| --- | --- | --- | --- | --- |
-| Tension | `tension` | 1–300% | `[1,40]` | Stretch across gaps |
-| Depth | `depth` | 0–400% | `[0,400]` | Raise the folds |
-| Feather | `feather` | 0–100% | `[20,65]` | Soften the edges |
-| Scale | `scale` | 15–350% | `[15,350]` | Resize each impression |
-| Palette | `palette` | 11 presets or `custom` | `"original"` | Choose a palette |
-| Cool tint | `low` | Hex colour | `"#597bad"` | First custom colour |
-| Warm tint | `high` | Hex colour | `"#ffac75"` | Second custom colour |
-| Contrast | `contrast` | 0–200% | `100` | Soften or deepen light and shade |
-| Speed | `speed` | 10–300% | `[10,300]` | Change the drift rate |
-| Drift rate | `drift` | 0–500% | `100` | Adjust how quickly tension and colour washes drift |
-| Wash strength | `colour` | 0–180% | `[65,105]` | Tint the cloth |
-| Overlap | `overlap` | 0–100% | `50` | Blend crossing folds |
-| Impressions | `count` | 1–30 | `24` | Set the total |
-| Wide folds | `wide` | 0–12 | `6` | Limit full-sheet folds |
+| Control       | Key        | Limits                 | Default      | What it does                                       |
+| ------------- | ---------- | ---------------------- | ------------ | -------------------------------------------------- |
+| Tension       | `tension`  | 1–300%                 | `[1,40]`     | Stretch across gaps                                |
+| Depth         | `depth`    | 0–400%                 | `[0,400]`    | Raise the folds                                    |
+| Feather       | `feather`  | 0–100%                 | `[20,65]`    | Soften the edges                                   |
+| Scale         | `scale`    | 15–350%                | `[15,350]`   | Resize each impression                             |
+| Palette       | `palette`  | 11 presets or `custom` | `"original"` | Choose a palette                                   |
+| Cool tint     | `low`      | Hex colour             | `"#597bad"`  | First custom colour                                |
+| Warm tint     | `high`     | Hex colour             | `"#ffac75"`  | Second custom colour                               |
+| Contrast      | `contrast` | 0–200%                 | `100`        | Soften or deepen light and shade                   |
+| Speed         | `speed`    | 10–300%                | `[10,300]`   | Change the drift rate                              |
+| Drift rate    | `drift`    | 0–500%                 | `100`        | Adjust how quickly tension and colour washes drift |
+| Wash strength | `colour`   | 0–180%                 | `[65,105]`   | Tint the cloth                                     |
+| Overlap       | `overlap`  | 0–100%                 | `50`         | Blend crossing folds                               |
+| Impressions   | `count`    | 1–30                   | `24`         | Set the total                                      |
+| Wide folds    | `wide`     | 0–12                   | `6`          | Limit full-sheet folds                             |
 
 Pairs are `[min,max]`. Use equal ends to hold a value steady. Enter numbers without units.
 
@@ -44,8 +44,12 @@ Set **Drift rate** to zero for single sliders. Raise it again to restore your bo
 Choose **Export → Copy code** for a pinned jsDelivr embed. To self-host, put the `shape-canvas` folder beside your page and paste this inside `<body>`.
 
 ```html
-<link rel="stylesheet" href="./shape-canvas/shape-canvas.css">
-<div class="shape-canvas" aria-hidden="true" data-config='{"curved":true,"tension":[1,10],"depth":[80,240]}'></div>
+<link rel="stylesheet" href="./shape-canvas/shape-canvas.css" />
+<div
+  class="shape-canvas"
+  aria-hidden="true"
+  data-config='{"curved":true,"tension":[1,10],"depth":[80,240]}'
+></div>
 <script defer src="./shape-canvas/shape-canvas.js"></script>
 ```
 

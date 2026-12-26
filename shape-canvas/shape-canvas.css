@@ -5,8 +5,8 @@
   overflow: hidden;
   pointer-events: none;
   /* Double the colour offsets and halve opacity for settings above 100%. */
-  --wash: .85;
-  --opacity: calc(.5 * var(--wash));
+  --wash: 0.85;
+  --opacity: calc(0.5 * var(--wash));
   --bone: 249 236 223;
   --mist: 179 192 211;
   --paper: #efeae7;
@@ -14,8 +14,8 @@
   background-image:
     radial-gradient(ellipse 40% 51% at 21% 27%, rgb(var(--bone) / var(--opacity)), transparent),
     radial-gradient(ellipse 34% 58% at 86% 53%, rgb(var(--mist) / var(--opacity)), transparent),
-    radial-gradient(ellipse 36% 34% at 24% 89%, rgb(var(--mist) / calc(.65 * var(--opacity))), transparent),
-    radial-gradient(ellipse 30% 37% at 64% 86%, rgb(var(--bone) / calc(.63 * var(--opacity))), transparent);
+    radial-gradient(ellipse 36% 34% at 24% 89%, rgb(var(--mist) / calc(0.65 * var(--opacity))), transparent),
+    radial-gradient(ellipse 30% 37% at 64% 86%, rgb(var(--bone) / calc(0.63 * var(--opacity))), transparent);
   --light: #fffdfade;
   --shade: #41332b29;
 }
@@ -102,14 +102,19 @@
 .shape-canvas .fork span {
   height: 54%;
   top: 23%;
-  background: radial-gradient(ellipse 85% 100% at 0 100%,
-    transparent 14%, var(--bottom) 49%, var(--top) 51%, transparent 85%);
+  background: radial-gradient(
+    ellipse 85% 100% at 0 100%,
+    transparent 14%,
+    var(--bottom) 49%,
+    var(--top) 51%,
+    transparent 85%
+  );
 }
 
 .shape-canvas :is(.trapezium, .circle) {
   mask-image: none;
   filter: drop-shadow(var(--x) var(--y) var(--blur) var(--light))
-          drop-shadow(calc(-1 * var(--x)) calc(-1 * var(--y)) var(--blur) var(--shade));
+    drop-shadow(calc(-1 * var(--x)) calc(-1 * var(--y)) var(--blur) var(--shade));
 }
 
 .shape-canvas :is(.trapezium, .circle)::before {
