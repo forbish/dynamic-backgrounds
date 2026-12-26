@@ -28,7 +28,7 @@ def path_ok(path):
 
 def history(text):
     headings = NOTES["sections"](text)
-    if len(re.findall(r"^##[ \t]+", text, re.M)) != len(headings):
+    if len(re.findall(r"^##[ \t]+", text, re.MULTILINE)) != len(headings):
         raise ValueError("invalid changelog heading")
     if not headings or headings[0][1] != "Unreleased" or len(headings) < 2:
         raise ValueError("expected Unreleased and a stable release")
@@ -38,9 +38,10 @@ def history(text):
         if "/" in version or not version.isascii():
             raise ValueError("invalid stable version")
         NOTES["version_from_tag"]("v" + version)
-        versions.append(tuple(map(int, version.split("."))))
-    if any(a <= b for a, b in zip(versions, versions[1:])):
-        raise ValueError("expected strictly descending versions")
+        parsed = tuple(map(int, version.split(".")))
+        if versions and versions[-1] <= parsed:
+            raise ValueError("expected strictly descending versions")
+        versions.append(parsed)
     return headings, versions
 
 
