@@ -1,0 +1,50 @@
+{
+  "shape-field": {
+    "changelog": "shape-field/CHANGELOG.md",
+    "paths": [
+      "shape-field/index.html",
+      "shape-field/shape-field.js",
+      "shape-field/shape-field.css"
+    ]
+  },
+  "shape-canvas": {
+    "changelog": "shape-canvas/CHANGELOG.md",
+    "paths": [
+      "shape-canvas/index.html",
+      "shape-canvas/shape-canvas.js",
+      "shape-canvas/shape-canvas.css"
+    ]
+  },
+  "shape-bokeh": {
+    "changelog": "shape-bokeh/CHANGELOG.md",
+    "paths": [
+      "shape-bokeh/index.html",
+      "shape-bokeh/shape-bokeh.js",
+      "shape-bokeh/shape-bokeh.css"
+    ]
+  },
+  "kaleidoscope": {
+    "changelog": "kaleidoscope/CHANGELOG.md",
+    "paths": [
+      "kaleidoscope/index.html",
+      "kaleidoscope/kaleidoscope.js"
+    ]
+  },
+  "preview": {
+    "changelog": "CHANGELOG.md",
+    "paths": [
+      "index.html",
+      "preview.js",
+      "preview.css",
+      "assets/favicon.png"
+    ]
+  },
+  "canyon-flow": {
+    "changelog": "canyon-flow/CHANGELOG.md",
+    "paths": [
+      "canyon-flow/index.html",
+      "canyon-flow/canyon-flow.js",
+      "canyon-flow/canyon-flow.css"
+    ]
+  }
+}

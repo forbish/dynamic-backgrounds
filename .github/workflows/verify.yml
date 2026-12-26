@@ -1,0 +1,219 @@
+name: Verify and deliver
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  merge_group:
+  workflow_dispatch:
+    inputs:
+      delivery:
+        description: Deploy Pages, bootstrap all releases, or retry one component
+        type: choice
+        default: pages
+        options: [pages, bootstrap, shape-field, shape-canvas, shape-bokeh, canyon-flow, kaleidoscope, preview]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      tags: ${{ steps.bundle.outputs.tags }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Plan component releases from the protected base
+        id: plan
+        if: github.event_name == 'pull_request' || github.event_name == 'merge_group' || (github.event_name == 'push' && vars.AUTO_RELEASES_ENABLED == 'true')
+        shell: bash
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          for script in component-releases.py release-changelog.py; do
+            git show "$BASE:.github/scripts/$script" > "$RUNNER_TEMP/$script"
+          done
+          tags=$(python3 -I "$RUNNER_TEMP/component-releases.py" "$BASE" "$GITHUB_SHA")
+          echo "tags=$tags" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - name: Test renderer controls, browser exports and distributions
+        run: |
+          npm ci --ignore-scripts
+          python3 scripts/package.py check
+          python3 -B -m unittest discover -s tests
+          npm test
+      - name: Check versioned changelogs and bundle eligible releases
+        id: bundle
+        if: github.event_name != 'push' || vars.AUTO_RELEASES_ENABLED == 'true'
+        shell: bash
+        env:
+          SELECTED: ${{ steps.plan.outputs.tags }}
+          MODE: ${{ inputs.delivery || 'changes' }}
+        run: |
+          if [[ "$MODE" == changes ]]; then test -n "$SELECTED"; fi
+          args=()
+          if [[ "$GITHUB_EVENT_NAME" == push || "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+            test "$GITHUB_REF" = refs/heads/main
+            test "$GITHUB_REF_PROTECTED" = true
+            args+=(--output "$RUNNER_TEMP/release")
+          fi
+          tags=$(python3 -I -B .github/scripts/releases.py "$MODE" --tags "${SELECTED:-[]}" "${args[@]}")
+          if [[ "${#args[@]}" -gt 0 && "$tags" != '[]' ]]; then
+            echo "tags=$tags" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: steps.bundle.outputs.tags != ''
+        with:
+          name: release
+          path: ${{ runner.temp }}/release
+          if-no-files-found: error
+          retention-days: 1
+
+  release:
+    needs: verify
+    if: >-
+      needs.verify.outputs.tags != '' && github.ref == 'refs/heads/main' && github.ref_protected &&
+      (github.event_name == 'workflow_dispatch' ||
+       (github.event_name == 'push' && vars.AUTO_RELEASES_ENABLED == 'true'))
+    strategy:
+      fail-fast: false
+      matrix:
+        tag: ${{ fromJSON(needs.verify.outputs.tags) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    environment: release-tag
+    concurrency: release-${{ matrix.tag }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release
+      - name: Validate the selected package before requesting write access
+        shell: bash
+        env:
+          TAG: ${{ matrix.tag }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [[ "$TAG" =~ ^[a-z0-9][a-z0-9-]*/v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          cd "${TAG%%/*}"
+          test -s notes.md
+          archive="${TAG%%/*}-${TAG##*/v}.zip"
+          sha256sum "$archive" | cmp - SHA256SUMS
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/refs%2Fheads%2Fmain" --jq .sha)" = "$GITHUB_SHA"
+      - uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        id: publisher
+        with:
+          client-id: ${{ vars.RELEASE_TAG_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RELEASE_TAG_APP_PRIVATE_KEY }}
+          permission-contents: write
+      - name: Publish the checked component without changing the repository-wide latest release
+        env:
+          GH_TOKEN: ${{ steps.publisher.outputs.token }}
+          APP_SLUG: ${{ steps.publisher.outputs.app-slug }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ matrix.tag }}
+        shell: bash
+        run: |
+          cd "${TAG%%/*}"
+          test "$APP_SLUG" = dynamic-backgrounds-publisher
+          archive="${TAG%%/*}-${TAG##*/v}.zip"
+          sha256sum "$archive" | cmp - SHA256SUMS
+          repo="repos/$GH_REPO"
+          encoded=${TAG//\//%2F}
+          family=${TAG%%/*}
+          refs=$(gh api --paginate "$repo/git/matching-refs/tags/$family%2Fv" --jq '.[].ref')
+          stable="^refs/tags/$family/v(0|[1-9][0-9]*)[.](0|[1-9][0-9]*)[.](0|[1-9][0-9]*)$"
+          latest=$(printf '%s\n' "$refs" "refs/tags/$TAG" | grep -E "$stable" | sort -V | tail -1)
+          test "$latest" = "refs/tags/$TAG"
+          test "$(gh api "$repo/commits/refs%2Fheads%2Fmain" --jq .sha)" = "$GITHUB_SHA"
+          if ! grep -Fxq "refs/tags/$TAG" <<< "$refs"; then
+            gh api -X POST "$repo/git/refs" -f ref="refs/tags/$TAG" -f sha="$GITHUB_SHA"
+          fi
+          test "$(gh api "$repo/commits/refs%2Ftags%2F$encoded" --jq .sha)" = "$GITHUB_SHA"
+          if gh release view "$TAG" --json isDraft,isPrerelease --jq '.isDraft or .isPrerelease' > state; then
+            test "$(cat state)" = false
+          else
+            gh release create "$TAG" --verify-tag --latest=false --title "$TAG" --notes-file notes.md "$archive" SHA256SUMS
+          fi
+          gh release view "$TAG" --json body,isDraft,isPrerelease \
+            --jq 'select(.isDraft == false and .isPrerelease == false) | .body' > published.md
+          test "$(cat published.md)" = "$(cat notes.md)"
+          gh release download "$TAG" --dir verified --pattern '*.zip' --pattern SHA256SUMS
+          cmp SHA256SUMS verified/SHA256SUMS
+          (cd verified && sha256sum --check SHA256SUMS)
+
+  stage:
+    needs: [verify, release]
+    outputs:
+      catalog: ${{ steps.catalog.outputs.digest }}
+    if: >-
+      always() && !cancelled() && needs.verify.result == 'success' &&
+      (needs.release.result == 'success' || needs.verify.outputs.tags == '') &&
+      vars.PAGES_ENABLED == 'true' && github.ref_protected && github.ref == 'refs/heads/main' &&
+      (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0  # Resolve component tags for commit-pinned CDN exports.
+          persist-credentials: false
+      # Two independent releases can share a main SHA. Check the release list too.
+      - &catalog
+        name: Fingerprint stable releases
+        id: catalog
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+            --jq '.[] | select(.draft == false and .prerelease == false) | [.tag_name, .id, (.assets[].id)] | @tsv' \
+            | sort > "$RUNNER_TEMP/releases"
+          echo "digest=$(sha256sum "$RUNNER_TEMP/releases" | cut -d ' ' -f 1)" >> "$GITHUB_OUTPUT"
+      - name: Stage the gallery and verify jsDelivr pins
+        env:
+          RELEASED: ${{ needs.verify.outputs.tags || '[]' }}
+        run: |
+          python3 scripts/package.py site "$RUNNER_TEMP/site" \
+            --published "$RUNNER_TEMP/releases" --required "$RELEASED"
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: ${{ runner.temp }}/site
+          retention-days: 1
+
+  deploy:
+    needs: stage
+    if: ${{ !cancelled() && needs.stage.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    concurrency: github-pages
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - *catalog
+      - name: Reject a superseded deployment
+        env:
+          GH_TOKEN: ${{ github.token }}
+          STAGED: ${{ needs.stage.outputs.catalog }}
+          CURRENT: ${{ steps.catalog.outputs.digest }}
+        run: |
+          test -n "$STAGED"
+          test "$STAGED" = "$CURRENT"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/refs%2Fheads%2Fmain" --jq .sha)" = "$GITHUB_SHA"
+      - uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+        id: deployment

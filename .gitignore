@@ -1,0 +1,7 @@
+# Local design references
+/reference/
+
+# Local checks and packaging
+/node_modules/
+/build/
+__pycache__/

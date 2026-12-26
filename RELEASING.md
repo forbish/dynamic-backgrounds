@@ -1,0 +1,48 @@
+# Releases
+
+Each background has its own version and changelog. The [root changelog](CHANGELOG.md) covers only the gallery (`preview/`). A background-only change refreshes Pages without bumping the gallery version.
+
+## In a pull request
+
+For each component whose runtime files changed (including the gallery favicon), add **one** numbered section below the empty `## [Unreleased]` heading in its `CHANGELOG.md`. Keep previous entries intact.
+
+```md
+## [1.0.1] - YYYY-MM-DD
+
+- Fix a flash when switching themes.
+```
+
+Use patch for fixes, minor for features and major for breaking changes. Docs, tests and dependency updates need no bump. A new numbered section alone requests a release.
+
+## How CI selects releases
+
+**verify** uses the base commit’s planner in `.github/scripts/` and `.github/release-components.json`. Ownership changes need a separate migration. After merge, CI publishes each selected tag (such as `shape-field/v1.0.1`), ZIP and checksum.
+
+Pages hosts only the current gallery. Staging requires every release from this run to appear in the stable catalog. For each published background, the gallery, tagged files and jsDelivr responses must match byte for byte. Staging also checks MIME types. Unpublished backgrounds use relative paths.
+
+If CDN propagation delays staging, rerun the failed jobs after the assets are available. The previous site stays live.
+
+**Retry** the original run at the same commit. In **Verify and deliver**, choose a component to retry it on current `main`, or **pages** to redeploy. Existing tags must match the tested commit.
+
+<details>
+<summary>First publication and repository settings</summary>
+
+1. Push only after approval. Include both planner scripts and the ownership map. Leave `PAGES_ENABLED` and `AUTO_RELEASES_ENABLED` unset.
+2. Observe **verify** on a PR. Require it from GitHub Actions with up-to-date branches. Block direct pushes, force pushes and deletion on `main`. Use GitHub-hosted runners for public PRs.
+3. Install Dynamic Backgrounds Publisher only here with Contents write. Restrict the `release-tag` environment to `main`. Set variable `RELEASE_TAG_APP_CLIENT_ID` and secret `RELEASE_TAG_APP_PRIVATE_KEY`.
+4. Protect `<component>/v*` for every key in `.github/release-components.json`. Allow only the Publisher to bypass creation. Allow no bypass for updates or deletion. Enable immutable releases, private vulnerability reporting, secret scanning and push protection where available.
+5. Set Pages to GitHub Actions, restrict `github-pages` to `main` and set `PAGES_ENABLED=true`.
+6. Run **Verify and deliver → bootstrap** once on protected `main`. Confirm all six 1.0.0 releases and all five jsDelivr exports. Set the repository website to the [gallery](https://forbish.github.io/dynamic-backgrounds/), then set `AUTO_RELEASES_ENABLED=true`.
+
+</details>
+
+<details>
+<summary>Dependency updates</summary>
+
+Install Renovate. Keep Dependabot alerts and security updates enabled until coverage is confirmed. Once required checks are proven, consider automerge only for minor and patch updates to `playwright-core`. Review runner and workflow changes separately.
+
+Preview `release/components` with `-Adopt -Language Generic`. Keep both planner scripts together in `.github/scripts/`. Review the library pin, source URLs and file digests together.
+
+After strict CI is live, enrol the protected commit for signed Contractor Drafter updates to the two pinned planner scripts. Verify the first draft before independent admission. Use the shared privileged pin assessment for release and deployment Actions.
+
+</details>

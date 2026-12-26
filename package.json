@@ -1,0 +1,13 @@
+{
+  "name": "dynamic-backgrounds",
+  "license": "MIT",
+  "description": "Parametric WebGL website backgrounds.",
+  "private": true,
+  "scripts": {
+    "previews": "node scripts/previews.cjs",
+    "test": "node --test tests/preview.test.cjs"
+  },
+  "devDependencies": {
+    "playwright-core": "1.62.1"
+  }
+}

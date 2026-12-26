@@ -1,0 +1,132 @@
+import hashlib
+import re
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import MagicMock, patch
+from zipfile import ZipFile
+
+from scripts import package
+
+
+class DistributionTests(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+        self.site = self.root / "site"
+
+    def site_files(self):
+        return {p.relative_to(self.site).as_posix() for p in self.site.rglob("*") if p.is_file()}
+
+    def assert_local_links(self, bundle):
+        names = set(bundle.namelist())
+        for doc in (name for name in names if name.endswith((".md", ".html"))):
+            text = bundle.read(doc).decode("utf-8")
+            if doc.endswith(".md"):
+                text = re.sub(r"```.*?```", "", text, flags=re.S)
+            links = re.findall(r"\]\(([^)]+)\)", text)
+            links.extend(re.findall(r"""(?:href|src)=["']([^"']+)["']""", text))
+            for url in links:
+                if "://" not in url and not url.startswith("#"):
+                    path = re.split(r"[?#]", url)[0]
+                    self.assertIn((Path(doc).parent / path).as_posix(), names, doc)
+
+    def test_pages_contains_only_the_runtime(self):
+        package.site(self.site)
+        paths = self.site_files()
+        self.assertEqual(paths, set(package.RUNTIME["preview"]))
+        self.assertIn("index.html", paths)
+        self.assertIn("assets/favicon.png", paths)
+        self.assertEqual({p.split("/")[0] for p in paths if "/" in p},
+                         {"assets", *package.RENDERERS})
+        self.assertNotIn("kaleidoscope/glassmorphism.js", paths)
+        self.assertFalse(any(p.startswith(("reference/", ".github/", "scripts/")) for p in paths))
+        with self.assertRaises(FileExistsError):
+            package.site(self.site)
+
+    def test_independent_bundles(self):
+        for name in package.COMPONENTS:
+            with self.subTest(name=name):
+                target = self.root / name
+                version, notes = package.metadata(name)
+                package.release(f"{name}/v{version}", target, require_clean=False)
+                archive = target / f"{name}-{version}.zip"
+                with ZipFile(archive) as bundle:
+                    names = bundle.namelist()
+                    self.assertCountEqual(names, set(package.files(name)))
+                    self.assertEqual(bundle.read("LICENSE"), (package.ROOT / "LICENSE").read_bytes())
+                    self.assert_local_links(bundle)
+                    self.assertNotIn("kaleidoscope/glassmorphism.js", names)
+                    if name == "preview":
+                        self.assertIn("RELEASING.md", names)
+                        self.assertIn("assets/icon.svg", names)
+                        for renderer in package.RENDERERS:
+                            self.assertIn(f"{renderer}/README.md", names)
+                            self.assertIn(f"assets/{renderer}.jpg", names)
+                    else:
+                        self.assertTrue(all(p == "LICENSE" or p.startswith(name + "/") for p in names))
+                digest = hashlib.sha256(archive.read_bytes()).hexdigest()
+                self.assertEqual((target / "SHA256SUMS").read_text().strip(), f"{digest}  {archive.name}")
+                self.assertEqual((target / "notes.md").read_text(encoding="utf-8").strip(), notes)
+
+    def test_only_current_published_versions_get_cdn_pins(self):
+        catalog = self.root / "releases"
+        version = package.metadata("shape-field")[0]
+        catalog.write_text(f"shape-field/v{version}\t1\t21\t22\npreview/v2.0.0\t2\n"
+                           "shape-field/v0.9.0\t3\nshape-bokeh/v0.9.0\t4\nunrelated\t5\n")
+        commit = "b" * 40
+        with patch.object(package.subprocess, "check_output", side_effect=[
+            commit + "\n", (package.ROOT / "shape-field/shape-field.js").read_bytes(),
+            (package.ROOT / "shape-field/shape-field.css").read_bytes()
+        ]) as git, patch.object(package, "check_cdn") as check:
+            package.site(self.site, published=catalog)
+        self.assertEqual(self.site_files(), set(package.RUNTIME["preview"]))
+        index = (self.site / "index.html").read_text(encoding="utf-8")
+        self.assertEqual(index.count("data-release="), 1)
+        base = f"https://cdn.jsdelivr.net/gh/forbish/dynamic-backgrounds@{commit}/"
+        self.assertIn(f'value="shape-field" data-release="v{version}" data-cdn="{base}"', index)
+        self.assertEqual([call.args[0] for call in check.call_args_list],
+                         [base + "shape-field/shape-field." + ext for ext in ("js", "css")])
+        self.assertEqual(git.call_args_list[0].args[0][-1], f"refs/tags/shape-field/v{version}^{{commit}}")
+
+    def test_missing_new_release_blocks_staging(self):
+        catalog = self.root / "releases"
+        catalog.write_text("shape-field/v1.0.0")
+        with self.assertRaisesRegex(ValueError, "preview/v1.0.0"):
+            package.site(self.site, catalog, ["shape-field/v1.0.0", "preview/v1.0.0"])
+
+    def test_empty_catalog_needs_no_git_or_downloads(self):
+        catalog = self.root / "releases"
+        catalog.write_text("")
+        with patch.object(package, "subprocess") as external:
+            package.site(self.site, published=catalog)
+            self.assertEqual(external.mock_calls, [])
+        self.assertNotIn("data-cdn", (self.site / "index.html").read_text(encoding="utf-8"))
+
+    def test_cdn_response_must_be_complete_and_browser_compatible(self):
+        for ext, mime, body, status, valid in [
+            ("js", "application/javascript", b"source", 200, True),
+            ("css", "text/css", b"source", 200, True),
+            ("js", "text/html", b"source", 200, False),
+            ("css", "text/css", b"source!", 200, False),
+            ("js", "text/javascript", b"source", 206, False),
+        ]:
+            with self.subTest(ext=ext, mime=mime), patch.object(package, "urlopen") as fetch:
+                response = MagicMock(status=status)
+                fetch.return_value.__enter__.return_value = response
+                response.headers.get_content_type.return_value = mime
+                response.read.return_value = body
+                if valid:
+                    package.check_cdn("https://example.invalid/file." + ext, b"source")
+                else:
+                    with self.assertRaises(ValueError):
+                        package.check_cdn("https://example.invalid/file." + ext, b"source")
+
+    def test_cdn_pin_requires_matching_tagged_files(self):
+        package.site(self.site)
+        for commit, message in [("main", "Invalid commit"), ("c" * 40, "Tagged asset differs")]:
+            with self.subTest(commit=commit), patch.object(
+                package.subprocess, "check_output", side_effect=[commit, b"wrong bytes"]
+            ), self.assertRaisesRegex(ValueError, message):
+                package.release_cdn(self.site, "shape-field", "1.0.0")

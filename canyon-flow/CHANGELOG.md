@@ -1,0 +1,10 @@
+# Canyon Flow changelog
+
+## [Unreleased]
+
+## [1.0.0]
+
+- Animate a terrain map with 3 to 32 elevation bands.
+- Tune erosion, contour lines and relief. Adjust the speed of the currents separately from the terrain.
+- Choose colours for the valleys and peaks or start with the Estuary palette.
+- Use 11 preset palettes or custom colours, follow the host theme and repeat a layout with an optional `seed`.

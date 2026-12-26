@@ -1,0 +1,33 @@
+{
+  "$schema": "https://raw.githubusercontent.com/forbish/contractor/main/schemas/contractor.schema.json",
+  "vendors": [
+    {
+      "id": "release-contract",
+      "fetch": {
+        "repo": "forbish/repo-template",
+        "type": "github-ref-files"
+      },
+      "files": [
+        {
+          "source": "tools/component-releases.py",
+          "target": ".github/scripts/component-releases.py",
+          "digest": "sha256:b5506b6078f9e2e08301d95191733e73a12ba9140ad3a4fa694fed79f991e8f3",
+          "digestSource": "https://raw.githubusercontent.com/forbish/repo-template/a72de9df927b9df00a1f57afc44f5e0ea794b921/tools/component-releases.py"
+        },
+        {
+          "source": "tools/release-changelog.py",
+          "target": ".github/scripts/release-changelog.py",
+          "digest": "sha256:bf2977846931728f54de8f8effc0bd9dbcf8034553bb5a57b19302a84cbd7cb1",
+          "digestSource": "https://raw.githubusercontent.com/forbish/repo-template/a72de9df927b9df00a1f57afc44f5e0ea794b921/tools/release-changelog.py"
+        }
+      ],
+      "currentValue": "library",
+      "currentDigest": "a72de9df927b9df00a1f57afc44f5e0ea794b921",
+      "datasource": "git-refs",
+      "versioning": "git",
+      "depName": "forbish/repo-template-release-contract",
+      "packageName": "https://github.com/forbish/repo-template",
+      "trackUpdates": false
+    }
+  ]
+}
