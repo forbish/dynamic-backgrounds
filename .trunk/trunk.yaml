@@ -31,12 +31,12 @@ lint:
       commands:
         - name: lint
           platforms: [windows]
-          run: npm.cmd exec --yes --ignore-scripts --loglevel=error --package=markdownlint-cli@0.45.0 -- markdownlint ${target} --json
+          run: npm.cmd exec --yes --ignore-scripts --loglevel=error --package=markdownlint-cli@0.50.1 -- markdownlint ${target} --json
           output: markdownlint
           batch: true
           success_codes: [0, 1]
         - name: lint
-          run: npm exec --yes --ignore-scripts --loglevel=error --package=markdownlint-cli@0.45.0 -- markdownlint ${target} --json
+          run: npm exec --yes --ignore-scripts --loglevel=error --package=markdownlint-cli@0.50.1 -- markdownlint ${target} --json
           output: markdownlint
           batch: true
           success_codes: [0, 1]
@@ -49,14 +49,14 @@ lint:
       commands:
         - name: format
           platforms: [windows]
-          run: npm.cmd exec --yes --ignore-scripts --loglevel=error --package=prettier@3.6.2 -- prettier --write ${target}
+          run: npm.cmd exec --yes --ignore-scripts --loglevel=error --package=prettier@3.10.3 -- prettier --write ${target}
           output: rewrite
           formatter: true
           in_place: true
           batch: true
           success_codes: [0]
         - name: format
-          run: npm exec --yes --ignore-scripts --loglevel=error --package=prettier@3.6.2 -- prettier --write ${target}
+          run: npm exec --yes --ignore-scripts --loglevel=error --package=prettier@3.10.3 -- prettier --write ${target}
           output: rewrite
           formatter: true
           in_place: true
