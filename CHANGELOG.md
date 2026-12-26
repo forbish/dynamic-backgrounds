@@ -4,6 +4,12 @@ This file tracks the gallery (`preview`). Each background has its own changelog.
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-26
+
+- Optimise the favicon and standardise the gallery source formatting.
+- Put the setup instructions before the full-width previews. Each heading and image opens that background in the configurator.
+- Check the jsDelivr URL before downloading release assets and preserve exact file bytes when comparing them with Git.
+
 ## [1.0.0]
 
 - Preview five backgrounds in light or dark mode. Pause, reload or switch backgrounds without losing your settings.

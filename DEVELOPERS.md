@@ -14,6 +14,8 @@ python -m http.server 8000 --bind 127.0.0.1
 
 Use the source checkout with Python 3.10+, Node 24.4+ and Chrome.
 
+Run `trunk check --all` from the same operating system as your editor. Trunk links its cache into the checkout. Use a separate checkout for WSL if you run VS Code on Windows. The Node linters use native npm and need no global installs.
+
 ```sh
 npm ci --ignore-scripts
 npm test

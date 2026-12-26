@@ -7,6 +7,17 @@
   "addLabels": [
     "dependencies"
   ],
+  "rebaseWhen": "conflicted",
+  "keepUpdatedLabel": "keep-updated",
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "Check the npm tools invoked by Trunk on Windows and Linux",
+      "managerFilePatterns": ["/^\\.trunk\\/trunk\\.yaml$/"],
+      "matchStrings": ["--package=(?<depName>[a-z0-9-]+)@(?<currentValue>[0-9]+\\.[0-9]+\\.[0-9]+) "],
+      "datasourceTemplate": "npm"
+    }
+  ],
   "vulnerabilityAlerts": {
     "enabled": true,
     "automerge": false,
@@ -14,6 +25,29 @@
     "schedule": ["at any time"]
   },
   "packageRules": [
+    {
+      "matchManagers": ["npm"],
+      "matchDepTypes": ["devDependencies"],
+      "matchPackageNames": ["playwright-core"],
+      "matchUpdateTypes": ["minor", "patch"],
+      "automerge": true,
+      "automergeType": "pr",
+      "platformAutomerge": false,
+      "rebaseWhen": "behind-base-branch"
+    },
+    {
+      "matchManagers": ["github-actions"],
+      "matchPackageNames": [
+        "actions/create-github-app-token",
+        "actions/download-artifact",
+        "actions/upload-artifact",
+        "actions/upload-pages-artifact",
+        "actions/deploy-pages",
+        "forbish/contractor"
+      ],
+      "groupName": null,
+      "automerge": false
+    },
     {
       "matchManagers": [
         "github-actions"

@@ -5,14 +5,16 @@ on:
     branches: [main]
   push:
     branches: [main]
-  merge_group:
+  merge_group: {}
   workflow_dispatch:
+    # checkov:skip=CKV_GHA_7:Delivery selects a fixed entry point on protected main. Inputs never supply artifact contents, refs or versions.
     inputs:
       delivery:
         description: Deploy Pages, bootstrap all releases, or retry one component
         type: choice
         default: pages
-        options: [pages, bootstrap, shape-field, shape-canvas, shape-bokeh, canyon-flow, kaleidoscope, preview]
+        options:
+          [pages, bootstrap, shape-field, shape-canvas, shape-bokeh, canyon-flow, kaleidoscope, preview]
 
 permissions:
   contents: read
@@ -166,7 +168,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.sha }}
-          fetch-depth: 0  # Resolve component tags for commit-pinned CDN exports.
+          fetch-depth: 0 # Resolve component tags for commit-pinned CDN exports.
           persist-credentials: false
       # Two independent releases can share a main SHA. Check the release list too.
       - &catalog

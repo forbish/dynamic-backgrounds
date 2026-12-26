@@ -29,8 +29,11 @@ SOFTWARE.
   const inGallery = parent !== window && query.has("preview");
   let initialConfig;
   if (host.dataset.config) {
-    try { initialConfig = JSON.parse(host.dataset.config); }
-    catch (error) { console.warn("Invalid Kaleidoscope configuration.", error); }
+    try {
+      initialConfig = JSON.parse(host.dataset.config);
+    } catch (error) {
+      console.warn("Invalid Kaleidoscope configuration.", error);
+    }
   }
   const startSeed = inGallery && query.has("seed") ? Number(query.get("seed")) : initialConfig?.seed;
   const seeded = Number.isInteger(startSeed) && startSeed >= 0 && startSeed <= 0xffffffff;
@@ -39,31 +42,46 @@ SOFTWARE.
   function unitRandom() {
     if (!seeded) return Math.random();
     state = (state + 0x6d2b79f5) | 0;
-    let n = Math.imul(state ^ state >>> 15, state | 1);
-    n ^= n + Math.imul(n ^ n >>> 7, n | 61);
-    return ((n ^ n >>> 14) >>> 0) / 4294967296;
+    let n = Math.imul(state ^ (state >>> 15), state | 1);
+    n ^= n + Math.imul(n ^ (n >>> 7), n | 61);
+    return ((n ^ (n >>> 14)) >>> 0) / 4294967296;
   }
 
   const palettes = {
-    original: "Original", paper: "Paper", spectrum: "Spectrum", estuary: "Estuary", canyon: "Canyon", twilight: "Twilight", alpine: "Alpine",
-    aurora: "Aurora", magma: "Magma", lagoon: "Lagoon", rose: "Rose", custom: "Custom"
+    original: "Original",
+    paper: "Paper",
+    spectrum: "Spectrum",
+    estuary: "Estuary",
+    canyon: "Canyon",
+    twilight: "Twilight",
+    alpine: "Alpine",
+    aurora: "Aurora",
+    magma: "Magma",
+    lagoon: "Lagoon",
+    rose: "Rose",
+    custom: "Custom",
   };
   // Five stops per palette, from low to high.
   const ramps = {
-    paper: [.10,.13,.18, .21,.20,.21, .54,.55,.58, .82,.84,.87, .96,.92,.89],
-    spectrum: [.38,.19,.94, .05,.65,.99, .1,.84,.56, 1,.78,.1, .98,.19,.38],
-    estuary: [.12,.33,.43, .27,.63,.65, .69,.82,.69, .96,.86,.65, .86,.46,.32],
-    canyon: [.28,.16,.28, .61,.25,.27, .86,.46,.29, .98,.72,.45, 1,.92,.71],
-    twilight: [.14,.15,.37, .27,.36,.64, .57,.53,.8, .89,.66,.8, 1,.86,.72],
-    alpine: [.04,.19,.23, .12,.39,.33, .47,.65,.4, .79,.82,.63, .96,.99,1],
-    aurora: [.11,.04,.29, .32,.14,.62, .1,.46,.74, .05,.83,.68, .81,1,.54],
-    magma: [.09,.04,.15, .38,.06,.25, .8,.09,.14, 1,.47,.04, 1,.94,.39],
-    lagoon: [.01,.12,.32, .02,.36,.62, .03,.69,.78, .45,.9,.8, 1,.94,.74],
-    rose: [.22,.09,.29, .5,.17,.42, .81,.36,.53, .99,.66,.64, 1,.91,.78]
+    paper: [0.1, 0.13, 0.18, 0.21, 0.2, 0.21, 0.54, 0.55, 0.58, 0.82, 0.84, 0.87, 0.96, 0.92, 0.89],
+    spectrum: [0.38, 0.19, 0.94, 0.05, 0.65, 0.99, 0.1, 0.84, 0.56, 1, 0.78, 0.1, 0.98, 0.19, 0.38],
+    estuary: [0.12, 0.33, 0.43, 0.27, 0.63, 0.65, 0.69, 0.82, 0.69, 0.96, 0.86, 0.65, 0.86, 0.46, 0.32],
+    canyon: [0.28, 0.16, 0.28, 0.61, 0.25, 0.27, 0.86, 0.46, 0.29, 0.98, 0.72, 0.45, 1, 0.92, 0.71],
+    twilight: [0.14, 0.15, 0.37, 0.27, 0.36, 0.64, 0.57, 0.53, 0.8, 0.89, 0.66, 0.8, 1, 0.86, 0.72],
+    alpine: [0.04, 0.19, 0.23, 0.12, 0.39, 0.33, 0.47, 0.65, 0.4, 0.79, 0.82, 0.63, 0.96, 0.99, 1],
+    aurora: [0.11, 0.04, 0.29, 0.32, 0.14, 0.62, 0.1, 0.46, 0.74, 0.05, 0.83, 0.68, 0.81, 1, 0.54],
+    magma: [0.09, 0.04, 0.15, 0.38, 0.06, 0.25, 0.8, 0.09, 0.14, 1, 0.47, 0.04, 1, 0.94, 0.39],
+    lagoon: [0.01, 0.12, 0.32, 0.02, 0.36, 0.62, 0.03, 0.69, 0.78, 0.45, 0.9, 0.8, 1, 0.94, 0.74],
+    rose: [0.22, 0.09, 0.29, 0.5, 0.17, 0.42, 0.81, 0.36, 0.53, 0.99, 0.66, 0.64, 1, 0.91, 0.78],
   };
-  const originalPreview = [1,0,0, 1,1,0, 0,1,0, 0,1,1, 0,0,1, 1,0,1, 1,0,0];
+  const originalPreview = [1, 0, 0, 1, 1, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 1, 0, 1, 1, 0, 0];
   const ranges = {
-    palette: { label: "Palette", options: palettes, ramps: { original: originalPreview, ...ramps }, value: "original" },
+    palette: {
+      label: "Palette",
+      options: palettes,
+      ramps: { original: originalPreview, ...ramps },
+      value: "original",
+    },
     low: { label: "Colour A", type: "color", value: "#597bad", when: { palette: ["custom"] } },
     high: { label: "Colour B", type: "color", value: "#ffac75", when: { palette: ["custom"] } },
     contrast: { label: "Contrast", min: 0, max: 200, step: 5, value: 100, unit: "%" },
@@ -73,34 +91,49 @@ SOFTWARE.
     hue: { label: "Hue", min: 0, max: 360, step: 1, value: [0, 0], unit: "\u00b0" },
     saturation: { label: "Saturation", min: 0, max: 200, step: 5, value: [100, 100], unit: "%" },
     brightness: { label: "Intensity", min: 10, max: 200, step: 5, value: 100, unit: "%" },
-    blur: { label: "Blur", min: 0, max: 3, step: .25, value: 0, unit: "px" },
+    blur: { label: "Blur", min: 0, max: 3, step: 0.25, value: 0, unit: "px" },
     folds: { label: "Folds", min: 1, max: 14, step: 1, value: 8 },
-    layers: { label: "Layers", min: 1, max: 20, step: 1, value: 12 }
+    layers: { label: "Layers", min: 1, max: 20, step: 1, value: 12 },
   };
-  const rgb = hex => hex.slice(1).match(/../g).map(pair => parseInt(pair, 16) / 255);
+  const rgb = (hex) =>
+    hex
+      .slice(1)
+      .match(/../g)
+      .map((pair) => parseInt(pair, 16) / 255);
   const fields = Object.entries(ranges);
   const settings = Object.fromEntries(fields.map(([key, range]) => [key, range.value]));
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   const canvas = document.createElement("canvas");
   Object.assign(canvas.style, {
-    position: "fixed", inset: "0", width: "100%", height: "100%", zIndex: "-1", pointerEvents: "none"
+    position: "fixed",
+    inset: "0",
+    width: "100%",
+    height: "100%",
+    zIndex: "-1",
+    pointerEvents: "none",
   });
   canvas.setAttribute("aria-hidden", "true");
   const gl = canvas.getContext("webgl", { antialias: false, depth: false, stencil: false, alpha: false });
-  let draw, frame, last, inspected = false;
-  let time = seeded ? unitRandom() * 120 : 0, paused = inGallery; // Wait for the gallery’s first configuration before advancing.
+  let draw,
+    frame,
+    last,
+    inspected = false;
+  let time = seeded ? unitRandom() * 120 : 0,
+    paused = inGallery; // Wait for the gallery’s first configuration before advancing.
 
   // Independent normalized paths keep edits and pauses on the same curve.
   function drift(key) {
     // Keep moving across the chosen range without hitting the same two stops.
-    const target = previous => previous < .5 ? 1 - .22 * unitRandom() : .22 * unitRandom();
-    const interval = () => key === "speed" ? 8 + 8 * unitRandom() : 25 + 35 * unitRandom();
-    let from = unitRandom(), to = target(from), phase = 0;
+    const target = (previous) => (previous < 0.5 ? 1 - 0.22 * unitRandom() : 0.22 * unitRandom());
+    const interval = () => (key === "speed" ? 8 + 8 * unitRandom() : 25 + 35 * unitRandom());
+    let from = unitRandom(),
+      to = target(from),
+      phase = 0;
     let duration = interval();
     return (dt = 0) => {
       const [lo, hi] = settings[key];
       if (lo === hi) return lo;
-      phase += dt * settings.drift / (100 * duration);
+      phase += (dt * settings.drift) / (100 * duration);
       if (phase >= 1) {
         phase -= 1;
         from = to;
@@ -111,8 +144,10 @@ SOFTWARE.
       return lo + (hi - lo) * (from + (to - from) * eased);
     };
   }
-  const speed = drift("speed"), scale = drift("scale");
-  const hue = drift("hue"), saturation = drift("saturation");
+  const speed = drift("speed"),
+    scale = drift("scale");
+  const hue = drift("hue"),
+    saturation = drift("saturation");
 
   const fragment = `
     precision highp float;
@@ -212,7 +247,8 @@ SOFTWARE.
         gl.viewport(0, 0, w, h);
         gl.uniform2f(resolution, w, h);
         light = scheme;
-        varyPattern = settings.drift && (settings.scale[0] !== settings.scale[1] || settings.hue[0] !== settings.hue[1]);
+        varyPattern =
+          settings.drift && (settings.scale[0] !== settings.scale[1] || settings.hue[0] !== settings.hue[1]);
         varyTone = settings.drift && settings.saturation[0] !== settings.saturation[1];
       }
       if (update || varyPattern) {
@@ -229,7 +265,10 @@ SOFTWARE.
   // Measure delivered frames after throttling. Ignore isolated stalls and allow
   // normal frame quantization on displays that don't divide evenly into our cap.
   let frameBudget = 0;
-  let quality = 0, windowMs = 0, samples = 0, healthy = 0;
+  let quality = 0,
+    windowMs = 0,
+    samples = 0,
+    healthy = 0;
   function adjustResolution(ms) {
     windowMs += Math.min(ms, 150);
     samples++;
@@ -249,10 +288,10 @@ SOFTWARE.
     // Carry fractional refresh intervals across display ticks.
     const interval = 1000 / 60;
     const budget = now - last + frameBudget;
-    if (budget < interval - .25) return;
-    frameBudget = Math.max(0, Math.min(interval - .5, budget - interval));
+    if (budget < interval - 0.25) return;
+    frameBudget = Math.max(0, Math.min(interval - 0.5, budget - interval));
     const dt = Math.min(100, now - last) / 1000;
-    time += dt * speed(dt) / 200;
+    time += (dt * speed(dt)) / 200;
     const resizeFrame = adjustResolution(now - last);
     last = now;
     if (resizeFrame) return refresh();
@@ -265,14 +304,21 @@ SOFTWARE.
     const light = host.dataset.theme === "light";
     canvas.style.filter = settings.blur ? "blur(" + settings.blur + "px)" : "none";
     if (!draw) {
-      canvas.style.background = "repeating-conic-gradient(from " + (hue() + time * 20) +
-        "deg, " + (light ? "#f6f1ff, #95c4ed, #d9bbfa, #f6f1ff" : "#151026, #38296e, #245780, #151026") + " " +
-        360 / settings.folds + "deg)";
+      canvas.style.background =
+        "repeating-conic-gradient(from " +
+        (hue() + time * 20) +
+        "deg, " +
+        (light ? "#f6f1ff, #95c4ed, #d9bbfa, #f6f1ff" : "#151026, #38296e, #245780, #151026") +
+        " " +
+        360 / settings.folds +
+        "deg)";
       return;
     }
     canvas.style.background = "";
-    const scale = (1 - .15 * quality) * Math.min(devicePixelRatio, 1.5, Math.sqrt(4000000 / (innerWidth * innerHeight)));
-    const w = Math.max(1, Math.floor(innerWidth * scale)), h = Math.max(1, Math.floor(innerHeight * scale));
+    const scale =
+      (1 - 0.15 * quality) * Math.min(devicePixelRatio, 1.5, Math.sqrt(4000000 / (innerWidth * innerHeight)));
+    const w = Math.max(1, Math.floor(innerWidth * scale)),
+      h = Math.max(1, Math.floor(innerHeight * scale));
     if (canvas.width !== w || canvas.height !== h) {
       canvas.width = w;
       canvas.height = h;
@@ -297,10 +343,11 @@ SOFTWARE.
         continue;
       }
       const step = Math.min(1, range.step);
-      const clamp = n => Math.max(range.min, Math.min(range.max, Math.round(n / step) * step));
+      const clamp = (n) => Math.max(range.min, Math.min(range.max, Math.round(n / step) * step));
       if (Array.isArray(range.value)) {
         const pair = Array.isArray(value) ? value : [value, value];
-        if (pair.length === 2 && pair.every(Number.isFinite)) settings[key] = pair.map(clamp).sort((a, b) => a - b);
+        if (pair.length === 2 && pair.every(Number.isFinite))
+          settings[key] = pair.map(clamp).sort((a, b) => a - b);
       } else if (Number.isFinite(value)) settings[key] = clamp(value);
     }
     if (typeof values.paused === "boolean") paused = values.paused;
@@ -308,15 +355,31 @@ SOFTWARE.
   }
 
   function describe() {
-    const hidden = draw ? [] : ["scale", "speed", "drift", "layers", "saturation", "brightness", "palette", "low", "high", "contrast"];
+    const hidden = draw
+      ? []
+      : [
+          "scale",
+          "speed",
+          "drift",
+          "layers",
+          "saturation",
+          "brightness",
+          "palette",
+          "low",
+          "high",
+          "contrast",
+        ];
     parent.postMessage({ type: "wallpaper:controls", ranges, hidden, motion: !!draw }, "*");
   }
 
   function start() {
     draw = null;
     if (gl && !gl.isContextLost()) {
-      try { draw = renderer(); }
-      catch (error) { console.warn("Kaleidoscope is using CSS.", error); }
+      try {
+        draw = renderer();
+      } catch (error) {
+        console.warn("Kaleidoscope is using CSS.", error);
+      }
     }
     refresh();
     if (inspected) describe();
@@ -345,7 +408,10 @@ SOFTWARE.
 
   if (initialConfig) configure(initialConfig);
   host.append(canvas);
-  canvas.addEventListener("webglcontextlost", event => { event.preventDefault(); start(); });
+  canvas.addEventListener("webglcontextlost", (event) => {
+    event.preventDefault();
+    start();
+  });
   canvas.addEventListener("webglcontextrestored", start);
   addEventListener("resize", refresh);
   document.addEventListener("visibilitychange", refresh);
@@ -375,7 +441,8 @@ SOFTWARE.
     host.dataset.theme = pageTheme();
     if (inGallery) return;
     const observer = new MutationObserver(syncTheme);
-    for (const el of parents) observer.observe(el, { attributeFilter: ["data-theme", "data-bs-theme", "class", "style"] });
+    for (const el of parents)
+      observer.observe(el, { attributeFilter: ["data-theme", "data-bs-theme", "class", "style"] });
     dark.addEventListener("change", syncTheme);
   }
   followTheme();

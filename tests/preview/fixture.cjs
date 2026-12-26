@@ -13,8 +13,12 @@ const prefix = "/dynamic-backgrounds/";
 before(async () => {
   temp = await mkdtempDisposable(resolve(tmpdir(), "wallpaper-test-"));
   const root = resolve(temp.path, "site");
-  execFileSync(process.platform === "win32" ? "python" : "python3",
-    ["-B", "scripts/package.py", "site", root]);
+  execFileSync(process.platform === "win32" ? "python" : "python3", [
+    "-B",
+    "scripts/package.py",
+    "site",
+    root,
+  ]);
   browser = await chromium.launch({ channel: "chrome" });
   // Test with a project prefix, as on Pages. No repository-root URLs.
   server = createServer(async (request, response) => {
@@ -31,15 +35,25 @@ before(async () => {
         response.writeHead(200, { "Content-Type": mime[path.split(".").pop()] });
         if (path === "index.html") {
           // Stand in for the release catalog without publishing or contacting a CDN.
-          return response.end(bytes.toString().replace(/<option value="([a-z-]+)"/g, (option, name) =>
-            renderers.includes(name) ? option + ' data-release="v1.0.0" data-cdn="https://cdn.jsdelivr.net/gh/forbish/dynamic-backgrounds@' + "a".repeat(40) + '/"' : option));
+          return response.end(
+            bytes
+              .toString()
+              .replace(/<option value="([a-z-]+)"/g, (option, name) =>
+                renderers.includes(name)
+                  ? option +
+                    ' data-release="v1.0.0" data-cdn="https://cdn.jsdelivr.net/gh/forbish/dynamic-backgrounds@' +
+                    "a".repeat(40) +
+                    '/"'
+                  : option
+              )
+          );
         }
         return response.end(bytes);
       }
     }
     response.writeHead(404).end();
   });
-  await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
   site = "http://127.0.0.1:" + server.address().port + prefix;
 });
 
@@ -47,17 +61,20 @@ after(async () => {
   try {
     await browser?.close();
   } finally {
-    if (server?.listening) await new Promise(done => server.close(done));
+    if (server?.listening) await new Promise((done) => server.close(done));
     await temp?.remove();
   }
 });
 
 async function open(t, options = {}) {
   const context = await browser.newContext({
-    viewport: { width: 800, height: 600 }, colorScheme: "light", reducedMotion: "reduce", ...options
+    viewport: { width: 800, height: 600 },
+    colorScheme: "light",
+    reducedMotion: "reduce",
+    ...options,
   });
   const errors = [];
-  context.on("weberror", event => errors.push(event.error().message));
+  context.on("weberror", (event) => errors.push(event.error().message));
   context.setDefaultTimeout(10000);
   t.after(async () => {
     await context.close();
@@ -83,8 +100,11 @@ function url(path = "") {
 
 async function visit(page, hash) {
   await page.goto(url("#" + hash));
-  await page.waitForFunction(name => document.querySelector("#wallpaper").value === name &&
-    !document.querySelector("#export").disabled, hash.split("?")[0]);
+  await page.waitForFunction(
+    (name) =>
+      document.querySelector("#wallpaper").value === name && !document.querySelector("#export").disabled,
+    hash.split("?")[0]
+  );
 }
 
 async function gallery(t, hash, options) {

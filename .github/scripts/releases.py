@@ -1,4 +1,5 @@
 """Select independent releases from the tested merge tree."""
+
 import argparse
 import json
 import sys
@@ -16,7 +17,10 @@ def plan(mode, selected):
         return []
     if mode == "bootstrap":
         tags = [f"{name}/v1.0.0" for name in package.COMPONENTS]
-        if any(package.metadata(name, releasing=True)[0] != "1.0.0" for name in package.COMPONENTS):
+        if any(
+            package.metadata(name, releasing=True)[0] != "1.0.0"
+            for name in package.COMPONENTS
+        ):
             raise ValueError("Bootstrap requires all components at 1.0.0")
         return tags
     if mode in package.COMPONENTS:
@@ -32,7 +36,9 @@ def plan(mode, selected):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("mode", choices=["changes", "bootstrap", "pages", *package.COMPONENTS])
+    parser.add_argument(
+        "mode", choices=["changes", "bootstrap", "pages", *package.COMPONENTS]
+    )
     parser.add_argument("--tags", type=json.loads)
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()

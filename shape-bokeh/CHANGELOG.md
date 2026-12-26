@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-26
+
+- Standardise the standalone example and renderer formatting without changing the public configuration.
+
 ## [1.0.0]
 
 - Choose from 15 aperture shapes, with adjustable corners and star points.

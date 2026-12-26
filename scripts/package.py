@@ -1,12 +1,13 @@
 """Assemble the Pages site or one component from explicit, reviewed files."""
+
 import argparse
 import hashlib
 import json
 import re
 import shutil
-import subprocess
+import subprocess  # nosec B404 - Git is invoked with an argument list, never a shell
 from pathlib import Path
-from urllib.request import urlopen
+from urllib.request import HTTPRedirectHandler, build_opener
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -38,10 +39,12 @@ def read_notes(text, *, releasing=False):
     if len(sections) < 5 or sections[1] != "[Unreleased]":
         raise ValueError("Expected Unreleased followed by a numbered section")
     if releasing and sections[2].strip():
-        raise ValueError("Move pending changes from Unreleased into the release notes first")
+        raise ValueError(
+            "Move pending changes from Unreleased into the release notes first"
+        )
     latest = None
     previous = None
-    for heading, body in zip(sections[3::2], sections[4::2]):
+    for heading, body in zip(sections[3::2], sections[4::2], strict=True):
         match = re.fullmatch(r"\[([^\]]+)\](?: - \d{4}-\d\d-\d\d)?", heading)
         if not match or not VERSION.fullmatch(match[1]):
             raise ValueError(f"Invalid release heading {heading}")
@@ -64,7 +67,9 @@ def metadata(component, *, releasing=False):
 def files(component):
     paths = [*RUNTIME[component], "LICENSE"]
     if component == "preview":
-        paths.extend(["assets/icon.svg", "DEVELOPERS.md", "RELEASING.md", "SECURITY.md"])
+        paths.extend(
+            ["assets/icon.svg", "DEVELOPERS.md", "RELEASING.md", "SECURITY.md"]
+        )
         paths.extend(f"assets/{name}.jpg" for name in RENDERERS)
     for unit in COMPONENTS if component == "preview" else (component,):
         for name in ("README.md", "CHANGELOG.md"):
@@ -81,7 +86,11 @@ def check():
         version, _ = metadata(component)
         for path in files(component):
             source = ROOT / path
-            if not source.is_file() or source.resolve() != source or not source.stat().st_size:
+            if (
+                not source.is_file()
+                or source.resolve() != source
+                or not source.stat().st_size
+            ):
                 raise ValueError(f"Invalid or missing file {path}")
         print(f"{component}/v{version}")
 
@@ -93,15 +102,27 @@ def parse_tag(tag):
     return component, version
 
 
+def git(*args, binary=False):
+    """Read metadata as text or preserve exact Git blob bytes."""
+    executable = shutil.which("git")
+    if not executable:
+        raise FileNotFoundError("Git is required to verify releases")
+    data = (
+        subprocess.check_output(  # nosec B603 - fixed Git commands and validated refs
+            [executable, *args], cwd=ROOT, text=not binary
+        )
+    )
+    return data if binary else data.strip()
+
+
 def verify_tag(tag, *, allow_new=False):
     """Validate a release dispatch against the full checkout, including annotated tags."""
     name, version = parse_tag(tag)
 
-    def git(*args):
-        return subprocess.check_output(["git", *args], cwd=ROOT, text=True).strip()
-
     if (not allow_new or git("tag", "--list", tag)) and (
-            git("rev-parse", "--verify", f"refs/tags/{tag}^{{commit}}") != git("rev-parse", "HEAD")):
+        git("rev-parse", "--verify", f"refs/tags/{tag}^{{commit}}")
+        != git("rev-parse", "HEAD")
+    ):
         raise ValueError(f"{tag} does not point to the tested commit")
     requested = tuple(map(int, version.split(".")))
     for existing in git("tag", "--list", f"{name}/v*").splitlines():
@@ -110,10 +131,27 @@ def verify_tag(tag, *, allow_new=False):
             raise ValueError(f"{tag} precedes existing tag {existing}")
 
 
+CDN_PREFIX = "https://cdn.jsdelivr.net/gh/forbish/dynamic-backgrounds@"
+
+
+class NoRedirect(HTTPRedirectHandler):
+    def redirect_request(self, *args, **kwargs):
+        return None
+
+
+cdn_opener = build_opener(NoRedirect)
+
+
 def check_cdn(url, expected):
     """Check what browsers will receive, including MIME under nosniff."""
-    allowed = {"text/css"} if url.endswith(".css") else {"text/javascript", "application/javascript"}
-    with urlopen(url, timeout=10) as response:
+    allowed = (
+        {"text/css"}
+        if url.endswith(".css")
+        else {"text/javascript", "application/javascript"}
+    )
+    if not url.startswith(CDN_PREFIX):
+        raise ValueError("Unexpected CDN origin")
+    with cdn_opener.open(url, timeout=10) as response:
         if response.status != 200 or response.headers.get_content_type() not in allowed:
             raise ValueError(f"Unexpected CDN response for {url}")
         if response.read(len(expected) + 1) != expected:
@@ -123,15 +161,13 @@ def check_cdn(url, expected):
 def release_cdn(output, name, version):
     """Only advertise a CDN commit whose tagged files match the staged gallery."""
     tag = f"{name}/v{version}"
-    commit = subprocess.check_output(
-        ["git", "rev-parse", "--verify", f"refs/tags/{tag}^{{commit}}"], cwd=ROOT, text=True
-    ).strip()
+    commit = git("rev-parse", "--verify", f"refs/tags/{tag}^{{commit}}")
     if not re.fullmatch(r"[0-9a-f]{40}", commit):
         raise ValueError(f"Invalid commit for {tag}")
-    base = f"https://cdn.jsdelivr.net/gh/forbish/dynamic-backgrounds@{commit}/"
+    base = f"{CDN_PREFIX}{commit}/"
     for path in RUNTIME[name]:
         if path.endswith((".js", ".css")):
-            data = subprocess.check_output(["git", "cat-file", "blob", f"{commit}:{path}"], cwd=ROOT)
+            data = git("cat-file", "blob", f"{commit}:{path}", binary=True)
             if data != (output / path).read_bytes():
                 raise ValueError(f"Tagged asset differs from {tag}: {path}")
             check_cdn(base + path, data)
@@ -158,7 +194,10 @@ def site(output, published=None, required=()):
 
 def pin_releases(output, catalog, required):
     """Offer jsDelivr only for the gallery's current, published component versions."""
-    tags = {row.partition("\t")[0] for row in catalog.read_text(encoding="utf-8").splitlines()}
+    tags = {
+        row.partition("\t")[0]
+        for row in catalog.read_text(encoding="utf-8").splitlines()
+    }
     missing = set(required) - tags
     if missing:
         raise ValueError(f"Stable release catalog is missing: {sorted(missing)}")
@@ -172,7 +211,9 @@ def pin_releases(output, catalog, required):
         marker = f'<option value="{name}"'
         if html.count(marker) != 1:
             raise ValueError(f"Missing or ambiguous option for {name}")
-        html = html.replace(marker, f'{marker} data-release="v{version}" data-cdn="{base}"')
+        html = html.replace(
+            marker, f'{marker} data-release="v{version}" data-cdn="{base}"'
+        )
     index.write_text(html, encoding="utf-8")
 
 
@@ -189,7 +230,9 @@ def release(tag, output, *, require_clean=True):
             entry = ZipInfo(path)
             entry.create_system = 3
             entry.external_attr = 0o100644 << 16
-            bundle.writestr(entry, (ROOT / path).read_bytes(), compress_type=ZIP_DEFLATED)
+            bundle.writestr(
+                entry, (ROOT / path).read_bytes(), compress_type=ZIP_DEFLATED
+            )
     digest = hashlib.sha256(archive.read_bytes()).hexdigest()
     (output / "SHA256SUMS").write_text(f"{digest}  {archive.name}\n", encoding="utf-8")
     (output / "notes.md").write_text(notes + "\n", encoding="utf-8")
@@ -201,13 +244,25 @@ if __name__ == "__main__":
     actions.add_parser("check")
     pages = actions.add_parser("site")
     pages.add_argument("output", type=Path)
-    pages.add_argument("--published", type=Path, metavar="CATALOG",
-                       help="Pin jsDelivr URLs using the stable release catalog")
-    pages.add_argument("--required", type=json.loads, default=[],
-                       help="JSON list of releases just published by this workflow")
+    pages.add_argument(
+        "--published",
+        type=Path,
+        metavar="CATALOG",
+        help="Pin jsDelivr URLs using the stable release catalog",
+    )
+    pages.add_argument(
+        "--required",
+        type=json.loads,
+        default=[],
+        help="JSON list of releases just published by this workflow",
+    )
     publish = actions.add_parser("release")
     publish.add_argument("tag")
-    publish.add_argument("--verify-tag", action="store_true", help="Require the latest component tag at HEAD")
+    publish.add_argument(
+        "--verify-tag",
+        action="store_true",
+        help="Require the latest component tag at HEAD",
+    )
     publish.add_argument("output", type=Path)
     args = parser.parse_args()
     check()
