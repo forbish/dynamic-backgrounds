@@ -1,0 +1,24 @@
+name: Contractor drift check
+
+on:
+  pull_request:
+    branches: [main]
+  merge_group: {}
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  contractor:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Verify the pinned release helpers
+        uses: forbish/contractor@648f1ff60d8549c81dd8327f6548c06c7c802c88 # v1.0.21
+        with:
+          operation: check
