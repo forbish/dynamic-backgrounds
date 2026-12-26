@@ -140,10 +140,20 @@ class DistributionTests(unittest.TestCase):
         )
 
     def test_cdn_origin_checked_before_download(self):
-        with patch.object(package, "urlopen") as fetch:
+        with patch.object(package.cdn_opener, "open") as fetch:
             with self.assertRaisesRegex(ValueError, "Unexpected CDN origin"):
                 package.check_cdn("https://example.invalid/file.js", b"source")
             fetch.assert_not_called()
+
+    def test_cdn_refuses_redirects(self):
+        handler = next(
+            h for h in package.cdn_opener.handlers if isinstance(h, package.NoRedirect)
+        )
+        self.assertIsNone(
+            handler.redirect_request(
+                MagicMock(), None, 302, "Found", {}, "https://example.invalid/file.js"
+            )
+        )
 
     def test_cdn_response_must_be_complete_and_browser_compatible(self):
         for ext, mime, body, status, valid in [
@@ -154,7 +164,7 @@ class DistributionTests(unittest.TestCase):
             ("js", "text/javascript", b"source", 206, False),
         ]:
             with self.subTest(ext=ext, mime=mime), patch.object(
-                package, "urlopen"
+                package.cdn_opener, "open"
             ) as fetch:
                 response = MagicMock(status=status)
                 fetch.return_value.__enter__.return_value = response

@@ -7,7 +7,7 @@ import re
 import shutil
 import subprocess  # nosec B404 - Git is invoked with an argument list, never a shell
 from pathlib import Path
-from urllib.request import urlopen
+from urllib.request import HTTPRedirectHandler, build_opener
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -134,6 +134,14 @@ def verify_tag(tag, *, allow_new=False):
 CDN_PREFIX = "https://cdn.jsdelivr.net/gh/forbish/dynamic-backgrounds@"
 
 
+class NoRedirect(HTTPRedirectHandler):
+    def redirect_request(self, *args, **kwargs):
+        return None
+
+
+cdn_opener = build_opener(NoRedirect)
+
+
 def check_cdn(url, expected):
     """Check what browsers will receive, including MIME under nosniff."""
     allowed = (
@@ -143,7 +151,7 @@ def check_cdn(url, expected):
     )
     if not url.startswith(CDN_PREFIX):
         raise ValueError("Unexpected CDN origin")
-    with urlopen(url, timeout=10) as response:  # nosec B310 - fixed HTTPS origin above
+    with cdn_opener.open(url, timeout=10) as response:
         if response.status != 200 or response.headers.get_content_type() not in allowed:
             raise ValueError(f"Unexpected CDN response for {url}")
         if response.read(len(expected) + 1) != expected:
