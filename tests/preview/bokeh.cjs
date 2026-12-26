@@ -3,7 +3,8 @@ const assert = require("node:assert/strict");
 const { gallery, open, visit, exportConfig } = require("./fixture.cjs");
 
 test("zero drift freezes focus while lights move and scale edits still apply", async (t) => {
-  const page = await gallery(t, "shape-bokeh?seed=37&drift=0&scale=60&blur=40", {
+  // Only one moving light is needed here, especially on software WebGL runners.
+  const page = await gallery(t, "shape-bokeh?seed=37&count=1&drift=0&scale=60&blur=40", {
     reducedMotion: "no-preference",
   });
   const frame = page.frames().at(-1);
