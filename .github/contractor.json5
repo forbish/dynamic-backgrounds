@@ -11,18 +11,18 @@
         {
           "source": "tools/component-releases.py",
           "target": ".github/scripts/component-releases.py",
-          "digest": "sha256:9e9b9f418da1aa1a395b4ac90c2ec3f9e72c806303c5f125446d588f5327fb65",
-          "digestSource": "https://raw.githubusercontent.com/forbish/repo-template/7153160931929f95376712577ea845f9d891005a/tools/component-releases.py"
+          "digest": "sha256:2fe26fc07a264a662f32bfd5767c52d143c8a43a8ef5e04c75be5826330fb3fe",
+          "digestSource": "https://raw.githubusercontent.com/forbish/repo-template/331bbd08b8c2e92d761560db16ee841f88cd3653/tools/component-releases.py"
         },
         {
           "source": "tools/release-changelog.py",
           "target": ".github/scripts/release-changelog.py",
           "digest": "sha256:bf2977846931728f54de8f8effc0bd9dbcf8034553bb5a57b19302a84cbd7cb1",
-          "digestSource": "https://raw.githubusercontent.com/forbish/repo-template/7153160931929f95376712577ea845f9d891005a/tools/release-changelog.py"
+          "digestSource": "https://raw.githubusercontent.com/forbish/repo-template/331bbd08b8c2e92d761560db16ee841f88cd3653/tools/release-changelog.py"
         }
       ],
       "currentValue": "library",
-      "currentDigest": "7153160931929f95376712577ea845f9d891005a",
+      "currentDigest": "331bbd08b8c2e92d761560db16ee841f88cd3653",
       "datasource": "git-refs",
       "versioning": "git",
       "depName": "forbish/repo-template-release-contract",

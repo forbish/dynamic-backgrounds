@@ -45,6 +45,30 @@ def history(text):
     return headings, versions
 
 
+def same_history(name, old, previous, new, current):
+    """Allow only the comparison-link rewrite made by the shared notes helper."""
+    before = old[previous[1].start():]
+    after = new[current[2].start():]
+    if before == after:
+        return True
+    version = current[1][1]
+    tag = f"{name}/v{version}"
+    prior = f"{name}/v{previous[1][1]}"
+    links = re.findall(r"(?m)^\[Unreleased\]: (.+)$", after)
+    if len(links) != 1 or after.count(f"[{version}]:") != 1:
+        return False
+    match = re.fullmatch(r"https://github\.com/([^/]+/[^/]+)/compare/" + re.escape(tag) + r"\.\.\.HEAD", links[0])
+    if not match:
+        return False
+    repo = match[1]
+    expected = f"[Unreleased]: https://github.com/{repo}/compare/{prior}...HEAD"
+    existing = re.findall(r"(?m)^\[Unreleased\]:.*$", before)
+    if existing and existing != [expected]:
+        return False
+    prepared = NOTES["prepare"](old, tag, prior, repo, "- Release")
+    return prepared[NOTES["sections"](prepared)[2].start():] == after
+
+
 def plan(base, head):
     for sha in (base, head):
         if not re.fullmatch("[0-9a-f]{40}", sha) or git("cat-file", "-t", sha).strip() != "commit":
@@ -76,7 +100,7 @@ def plan(base, head):
         current, after = history(new)
         if after == before and not touched and old[previous[1].start():] == new[current[1].start():]:
             continue
-        if after[1:] != before or new[current[2].start():] != old[previous[1].start():]:
+        if after[1:] != before or not same_history(name, old, previous, new, current):
             raise ValueError(f"{name} requires one newer version and unchanged history")
         version = current[1][1]
         NOTES["check"](new, version)
