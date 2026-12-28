@@ -84,6 +84,7 @@ test("a reduced-motion user can clear a bookmarked pause without losing other ov
 test("range diamonds reflect the renderer's live samples and ignore fixed ranges", async (t) => {
   const page = await open(t);
   for (const [hash, expected] of [
+    ["gradient-ribbons?speed=10-200&scale=75-150&thickness=50-170", { speed: 1, scale: 1, thickness: 1 }],
     ["kaleidoscope?speed=50-250&hue=20-250&scale=100", { speed: 1, hue: 1, scale: 0 }],
     ["shape-field?count=3&speed=40-100&depth=20-100&scale=50-150", { speed: 4, depth: 3, scale: 3 }],
     ["shape-canvas?count=6&wide=2", { speed: 6, scale: 6, depth: 6, feather: 6, tension: 1, colour: 1 }],

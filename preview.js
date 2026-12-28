@@ -597,7 +597,16 @@
       "drift",
       "motion",
       "scale",
+      "thickness",
       "count",
+      "waves",
+      "amplitude",
+      "twist",
+      "entry",
+      "exit",
+      "bevel",
+      "shadow",
+      "sheen",
       "wide",
       "folds",
       "layers",
@@ -698,7 +707,7 @@
     input.max = range.max;
     input.step = range.step;
     const raw = params.get(key);
-    input.value = fixed ?? (/^\d+(?:\.\d+)?$/.test(raw) ? raw : range.value);
+    input.value = fixed ?? (/^-?\d+(?:\.\d+)?$/.test(raw) ? raw : range.value);
     label.textContent = range.label;
     label.append(output);
     row.append(label, input);
