@@ -4,6 +4,11 @@ This file tracks the gallery (`preview`). Each background has its own changelog.
 
 ## [Unreleased]
 
+## [1.1.0]
+
+- Configure and export Gradient Ribbons with mirrored endpoints, adjustable twists and separate light and dark backgrounds.
+- Preserve negative tilt angles in shared links.
+
 ## [1.0.1] - 2026-12-26
 
 - Optimise the favicon and standardise the gallery source formatting.

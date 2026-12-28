@@ -7,7 +7,7 @@
 ![Language: CSS](https://img.shields.io/badge/language-CSS-663399?logo=css&logoColor=white)
 ![Language: JavaScript](https://img.shields.io/badge/language-JavaScript-F7DF1E?logo=javascript&logoColor=white)
 
-Five parametric WebGL website backgrounds, built with pure CSS and vanilla JavaScript. All five support light and dark themes and reduced motion, with no runtime dependencies.
+A collection of parametric WebGL website backgrounds built with pure CSS and vanilla JavaScript. Each supports light and dark themes and reduced motion, with no runtime dependencies.
 
 **[Open configurator](https://forbish.github.io/dynamic-backgrounds/)**
 
@@ -50,10 +50,14 @@ Five parametric WebGL website backgrounds, built with pure CSS and vanilla JavaS
 
 [![Flowing contours in light and dark](assets/canyon-flow.jpg)](https://forbish.github.io/dynamic-backgrounds/#canyon-flow)
 
+### [Gradient Ribbons](https://forbish.github.io/dynamic-backgrounds/#gradient-ribbons)
+
+[![Twisting ribbons in light and dark](assets/gradient-ribbons.jpg)](https://forbish.github.io/dynamic-backgrounds/#gradient-ribbons)
+
 <details>
 <summary>Changelogs</summary>
 
-[Gallery](CHANGELOG.md) · [Shape Canvas](shape-canvas/CHANGELOG.md) · [Shape Field](shape-field/CHANGELOG.md) · [Shape Bokeh](shape-bokeh/CHANGELOG.md) · [Kaleidoscope](kaleidoscope/CHANGELOG.md) · [Canyon Flow](canyon-flow/CHANGELOG.md)
+[Gallery](CHANGELOG.md) · [Shape Canvas](shape-canvas/CHANGELOG.md) · [Shape Field](shape-field/CHANGELOG.md) · [Shape Bokeh](shape-bokeh/CHANGELOG.md) · [Kaleidoscope](kaleidoscope/CHANGELOG.md) · [Canyon Flow](canyon-flow/CHANGELOG.md) · [Gradient Ribbons](gradient-ribbons/CHANGELOG.md)
 
 </details>
 

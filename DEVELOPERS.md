@@ -27,7 +27,7 @@ Browser tests stage the gallery in a temporary folder and simulate CDN pins loca
 
 ## Project tools in `scripts/`
 
-- `previews.cjs` generates the README images in `assets/`. Run `npm run previews` for all five or `npm run previews -- kaleidoscope` for one.
+- `previews.cjs` generates the README images in `assets/`. Run `npm run previews` for the whole collection or `npm run previews -- kaleidoscope` for one background.
 - `package.py` validates files, builds release ZIPs and stages Pages.
 
 ## Workflow tools in `.github/scripts/`

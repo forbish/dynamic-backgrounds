@@ -90,8 +90,8 @@ SOFTWARE.
     waves: { label: "Waves", min: 0, max: 1.6, step: 0.1, value: 0.8 },
     amplitude: { label: "Wave height", min: 0, max: 135, step: 5, value: 100, unit: "%" },
     twist: { label: "Twist", min: 0, max: 160, step: 5, value: 100, unit: "%" },
-    entry: { label: "Entry tilt", min: -40, max: 40, step: 1, value: 0, unit: "\u00b0" },
-    exit: { label: "Exit tilt", min: -40, max: 40, step: 1, value: 0, unit: "\u00b0" },
+    entry: { label: "Entry tilt", min: -65, max: 65, step: 1, value: 0, unit: "\u00b0" },
+    exit: { label: "Exit tilt", min: -65, max: 65, step: 1, value: 0, unit: "\u00b0" },
     bevel: { label: "Edge radius", min: 0, max: 18, step: 1, value: 3, unit: "px" },
     shadow: { label: "Shadow", min: 0, max: 175, step: 5, value: 100, unit: "%" },
     sheen: { label: "Sheen", min: 0, max: 150, step: 5, value: 100, unit: "%" },
@@ -146,16 +146,29 @@ SOFTWARE.
     zoom = drift("scale"),
     thickness = drift("thickness");
 
+  // A random start and golden-ratio spacing keep even a few ribbons spread across the edge.
+  function starts() {
+    const offset = unitRandom();
+    return Float32Array.from(
+      { length: ranges.count.max },
+      (_, i) => 0.8 * (((offset + i * 0.618034) % 1) - 0.5) + 0.04 * (unitRandom() - 0.5)
+    );
+  }
+  let anchors = starts();
+
   const fragment = `
     precision highp float;
     uniform vec2 resolution;
     uniform float time, day, count, contrast;
     uniform vec2 size, tilt;
+    uniform vec4 anchors[2];
     uniform vec3 stops[5], shape, finish, background;
 
     // The projected face vanishes edge-on, but the rounded edge stays visible.
-    vec3 silk(vec3 under, vec2 p, float centre, float span, vec3 a, vec3 b, float phase) {
-      float y = p.y - centre;
+    vec3 silk(vec3 under, vec2 p, float anchor, float curve, float span, vec3 a, vec3 b, float phase) {
+      // Mirror the centreline about the viewport centre and fade motion out at both edges.
+      float line = mix(anchor, -anchor, p.x);
+      float y = (p.y - line) / size.x - 4. * p.x * (1. - p.x) * curve;
       float projected = length(vec2(span, .028));
       float width = projected * size.y;
       float d = abs(y) - width;
@@ -180,21 +193,20 @@ SOFTWARE.
       float glow = exp(-2.8 * distance(p, vec2(.24 + .16 * sin(t), .64)));
       vec3 color = background + glow * mix(vec3(.305,.155,.31), vec3(.08,-.04,-.23), day);
       vec3 indigo=stops[0], violet=stops[1], ice=stops[2], rose=stops[3], amber=stops[4];
-      // Offset each tangent locally, keeping the middle of the composition independent.
-      float bend = x*(1.-x)*(tilt.x*(1.-x)*(1.-x) - tilt.y*x*x);
-      p.y = .5 + (p.y-.5-bend) / size.x;
+      // Ease extreme tilts before they push the whole bundle off screen.
+      float bend = x*(1.-x)*(tilt.x*(1.-x) - tilt.y*x);
+      p.y -= .5 + bend * inversesqrt(1. + 9.*bend*bend);
       float u = shape.x*x;
-      float rise = .32*(x-.5);
       float a = shape.y;
       float q = shape.z;
-      if(count>5.) color = silk(color,p,.81+rise+.09*a*sin(u-.31*t),.12*cos(q*(3.8*x+.4*t)),violet,ice,.6*t);
-      if(count>6.) color = silk(color,p,.72-rise+.12*a*cos(u+.65*t),.13*sin(1.57+q*(4.*x-.36*t)),rose,ice,.3*t);
-      if(count>7.) color = silk(color,p,.16-rise-.15*a*sin(u-.6*t),.17*cos(q*(5.*x+.42*t)),indigo,rose,.8*t);
-      color = silk(color,p,.61+rise+.11*a*sin(u+.76*t),.17*cos(q*(3.1*x-.51*t-.25)),amber,rose,1.+t);
-      if(count>1.) color = silk(color,p,.52+rise+.14*a*cos(u+.48*t+.1),.2*cos(q*(3.6*x+.58*t-1.170796)),rose,violet,2.-t);
-      if(count>2.) color = silk(color,p,.42+rise-.14*a*sin(u-.56*t-.3),.18*cos(q*(3.8*x+.34*t-.9)),violet,indigo,.4*t);
-      if(count>3.) color = silk(color,p,.35+rise-.105*a*sin(u+.41*t+.1),.14*cos(q*(4.2*x-.33*t-1.490796)),ice,violet,3.+.5*t);
-      if(count>4.) color = silk(color,p,.08+rise-.13*a*sin(u-.35*t+.2),.22*cos(q*(2.5*x-.21*t+.3)),indigo,ice,4.-.7*t);
+      if(count>5.) color = silk(color,p,anchors[1].y,.28+.09*a*sin(u-.31*t),.12*cos(q*(3.8*x+.4*t)),violet,ice,.6*t);
+      if(count>6.) color = silk(color,p,anchors[1].z,.15+.12*a*cos(u+.65*t),.13*sin(1.57+q*(4.*x-.36*t)),rose,ice,.3*t);
+      if(count>7.) color = silk(color,p,anchors[1].w,-.16-.15*a*sin(u-.6*t),.17*cos(q*(5.*x+.42*t)),indigo,rose,.8*t);
+      color = silk(color,p,anchors[0].x,.18+.11*a*sin(u+.76*t),.17*cos(q*(3.1*x-.51*t-.25)),amber,rose,1.+t);
+      if(count>1.) color = silk(color,p,anchors[0].y,.09+.14*a*cos(u+.48*t+.1),.2*cos(q*(3.6*x+.58*t-1.170796)),rose,violet,2.-t);
+      if(count>2.) color = silk(color,p,anchors[0].z,-.14*a*sin(u-.56*t-.3),.18*cos(q*(3.8*x+.34*t-.9)),violet,indigo,.4*t);
+      if(count>3.) color = silk(color,p,anchors[0].w,-.09-.105*a*sin(u+.41*t+.1),.14*cos(q*(4.2*x-.33*t-1.490796)),ice,violet,3.+.5*t);
+      if(count>4.) color = silk(color,p,anchors[1].x,-.24-.13*a*sin(u-.35*t+.2),.22*cos(q*(2.5*x-.21*t+.3)),indigo,ice,4.-.7*t);
       color = mix(background, color, contrast);
       gl_FragColor = vec4(color,1.);
     }
@@ -229,6 +241,7 @@ SOFTWARE.
         gl.viewport(0, 0, canvas.width, canvas.height);
         gl.uniform2f(resolution, canvas.width, canvas.height);
         gl.uniform1f(theme, Number(day));
+        gl.uniform4fv(uniform("anchors[0]"), anchors);
         gl.uniform3fv(uniform("stops[0]"), ramp());
         gl.uniform3fv(uniform("background"), rgb(day ? settings.backgroundLight : settings.backgroundDark));
         gl.uniform1f(uniform("count"), settings.count);
@@ -376,8 +389,10 @@ SOFTWARE.
         return;
       }
       if (data?.type === "wallpaper:configure" && data.values) configure(data.values);
-      else if (data?.type === "wallpaper:shuffle") time = unitRandom() * 24;
-      else return;
+      else if (data?.type === "wallpaper:shuffle") {
+        time = unitRandom() * 24;
+        anchors = starts();
+      } else return;
       refresh();
     });
   }

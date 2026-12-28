@@ -5,17 +5,19 @@ const { gallery, open, visit, url, renderers } = require("./fixture.cjs");
 test("a single ribbon stays visible through every twist at minimum thickness", async (t) => {
   const page = await gallery(
     t,
-    "gradient-ribbons?seed=1&theme=dark&count=1&thickness=5&twist=300&entry=0&waves=0&amplitude=0&palette=custom&low=%23ffffff&high=%23ffffff"
+    "gradient-ribbons?seed=1&theme=dark&count=1&thickness=5&twist=300&entry=-65&exit=65&waves=0&amplitude=0&palette=custom&low=%23ffffff&high=%23ffffff"
   );
   assert.equal(await page.inputValue("#control-thickness-min"), "25");
   assert.equal(await page.inputValue("#control-twist"), "160");
+  assert.equal(await page.inputValue("#control-entry"), "-65");
+  assert.equal(await page.inputValue("#control-exit"), "65");
   const frame = page.frames().at(-1);
   await frame.waitForFunction(() => {
     const gl = document.querySelector("canvas").getContext("webgl");
     const program = gl.getParameter(gl.CURRENT_PROGRAM);
     return gl.getUniform(program, gl.getUniformLocation(program, "count")) === 1;
   });
-  const narrowest = await frame.evaluate(() => {
+  const { narrowest, mirrorError } = await frame.evaluate(() => {
     const gl = document.querySelector("canvas").getContext("webgl");
     const { width, height } = gl.canvas;
     const pixels = new Uint8Array(width * height * 4);
@@ -25,9 +27,20 @@ test("a single ribbon stays visible through every twist at minimum thickness", a
     for (let i = 0; i < pixels.length; i += 4) {
       if (pixels[i] > 115) columns[(i / 4) % width]++;
     }
-    return Math.min(...columns);
+    function midpoint(x) {
+      let sum = 0;
+      for (let y = 0; y < height; y++) {
+        if (pixels[(y * width + x) * 4] > 115) sum += y + 0.5;
+      }
+      return sum / columns[x];
+    }
+    return {
+      narrowest: Math.min(...columns),
+      mirrorError: Math.abs(midpoint(0) + midpoint(width - 1) - height),
+    };
   });
   assert.ok(narrowest >= 3, "a twist collapsed to " + narrowest + " pixels");
+  assert.ok(mirrorError <= 2, "ribbon endpoints missed by " + mirrorError + " pixels");
 });
 
 test("slow frames lower resolution in bounds and sustained recovery restores it", async (t) => {

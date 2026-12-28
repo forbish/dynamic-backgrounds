@@ -32,7 +32,7 @@ If CDN propagation delays staging, rerun the failed jobs after the assets are av
 3. Install Dynamic Backgrounds Publisher only here with Contents write. Restrict the `release-tag` environment to `main`. Set variable `RELEASE_TAG_APP_CLIENT_ID` and secret `RELEASE_TAG_APP_PRIVATE_KEY`.
 4. Protect `<component>/v*` for every key in `.github/release-components.json`. Allow only the Publisher to bypass creation. Allow no bypass for updates or deletion. Enable immutable releases, private vulnerability reporting, secret scanning and push protection where available.
 5. Set Pages to GitHub Actions, restrict `github-pages` to `main` and set `PAGES_ENABLED=true`.
-6. Run **Verify and deliver → bootstrap** once on protected `main`. Confirm all six 1.0.0 releases and all five jsDelivr exports. Set the repository website to the [gallery](https://forbish.github.io/dynamic-backgrounds/), then set `AUTO_RELEASES_ENABLED=true`.
+6. Run **Verify and deliver → bootstrap** once on protected `main`. Confirm each component has a 1.0.0 release and test the jsDelivr export for every background. Set the repository website to the [gallery](https://forbish.github.io/dynamic-backgrounds/), then set `AUTO_RELEASES_ENABLED=true`.
 
 </details>
 

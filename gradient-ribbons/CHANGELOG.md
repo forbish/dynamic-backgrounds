@@ -4,4 +4,5 @@
 
 ## [1.0.0]
 
-- Add layered WebGL ribbons with adjustable waves, twists, lighting and colours.
+- Animate layered WebGL ribbons with mirrored endpoints, adjustable waves, tilt, thickness and rounded twists.
+- Set independent light and dark backgrounds, choose a palette and save a repeatable starting arrangement.
