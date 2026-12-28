@@ -79,30 +79,32 @@ SOFTWARE.
     palette: { label: "Palette", options: palettes, ramps, value: "original" },
     low: { label: "Colour A", type: "color", value: "#433780", when: custom },
     high: { label: "Colour B", type: "color", value: "#ffca85", when: custom },
+    backgroundLight: { label: "Light background", type: "color", value: "#ebebff" },
+    backgroundDark: { label: "Dark background", type: "color", value: "#110e2b" },
     contrast: { label: "Contrast", min: 0, max: 200, step: 5, value: 100, unit: "%" },
-    speed: { label: "Speed", min: 0, max: 300, step: 5, value: [100, 100], unit: "%" },
-    drift: { label: "Drift rate", min: 0, max: 500, step: 5, value: 100, unit: "%" },
-    scale: { label: "Scale", min: 50, max: 200, step: 5, value: [100, 100], unit: "%" },
-    thickness: { label: "Thickness", min: 5, max: 250, step: 5, value: [100, 100], unit: "%" },
+    speed: { label: "Speed", min: 0, max: 200, step: 5, value: [100, 100], unit: "%" },
+    drift: { label: "Drift rate", min: 0, max: 250, step: 5, value: 100, unit: "%" },
+    scale: { label: "Scale", min: 70, max: 135, step: 5, value: [100, 100], unit: "%" },
+    thickness: { label: "Thickness", min: 25, max: 150, step: 5, value: [100, 100], unit: "%" },
     count: { label: "Ribbons", min: 1, max: 8, step: 1, value: 5 },
-    waves: { label: "Waves", min: 0, max: 4, step: 0.1, value: 0.8 },
-    amplitude: { label: "Wave height", min: 0, max: 250, step: 5, value: 100, unit: "%" },
-    twist: { label: "Twist", min: 0, max: 300, step: 5, value: 100, unit: "%" },
-    entry: { label: "Entry tilt", min: -65, max: 65, step: 1, value: 0, unit: "\u00b0" },
-    exit: { label: "Exit tilt", min: -65, max: 65, step: 1, value: 0, unit: "\u00b0" },
-    bevel: { label: "Edge radius", min: 0, max: 40, step: 1, value: 3, unit: "px" },
-    shadow: { label: "Shadow", min: 0, max: 250, step: 5, value: 100, unit: "%" },
-    sheen: { label: "Sheen", min: 0, max: 200, step: 5, value: 100, unit: "%" },
+    waves: { label: "Waves", min: 0, max: 1.6, step: 0.1, value: 0.8 },
+    amplitude: { label: "Wave height", min: 0, max: 135, step: 5, value: 100, unit: "%" },
+    twist: { label: "Twist", min: 0, max: 160, step: 5, value: 100, unit: "%" },
+    entry: { label: "Entry tilt", min: -40, max: 40, step: 1, value: 0, unit: "\u00b0" },
+    exit: { label: "Exit tilt", min: -40, max: 40, step: 1, value: 0, unit: "\u00b0" },
+    bevel: { label: "Edge radius", min: 0, max: 18, step: 1, value: 3, unit: "px" },
+    shadow: { label: "Shadow", min: 0, max: 175, step: 5, value: 100, unit: "%" },
+    sheen: { label: "Sheen", min: 0, max: 150, step: 5, value: 100, unit: "%" },
   };
   const fields = Object.entries(ranges);
   const settings = Object.fromEntries(fields.map(([key, range]) => [key, range.value]));
+  const rgb = (hex) =>
+    hex
+      .slice(1)
+      .match(/../g)
+      .map((pair) => parseInt(pair, 16) / 255);
   function ramp() {
     if (settings.palette !== "custom") return ramps[settings.palette];
-    const rgb = (hex) =>
-      hex
-        .slice(1)
-        .match(/../g)
-        .map((pair) => parseInt(pair, 16) / 255);
     const a = rgb(settings.low),
       b = rgb(settings.high);
     return [0, 0.25, 0.5, 0.75, 1].flatMap((t) => a.map((v, i) => v + (b[i] - v) * t));
@@ -149,15 +151,16 @@ SOFTWARE.
     uniform vec2 resolution;
     uniform float time, day, count, contrast;
     uniform vec2 size, tilt;
-    uniform vec3 stops[5], shape, finish;
+    uniform vec3 stops[5], shape, finish, background;
 
-    // Two independently moving edges pinch and exchange places at each twist.
+    // The projected face vanishes edge-on, but the rounded edge stays visible.
     vec3 silk(vec3 under, vec2 p, float centre, float span, vec3 a, vec3 b, float phase) {
       float y = p.y - centre;
-      float width = abs(span) * size.y;
+      float projected = length(vec2(span, .028));
+      float width = projected * size.y;
       float d = abs(y) - width;
       float pixel = 1.2 / (resolution.y * size.x);
-      float v = clamp(.5 + .5 * y * sign(span) / max(width, pixel), 0., 1.);
+      float v = clamp(.5 + .5 * y / width * (span / projected), 0., 1.);
       float sweep = .5 + .5 * sin(3.8 * p.x + phase);
       vec3 tint = mix(a, b, smoothstep(0., 1., .62 * sweep + .38 * v));
       float light = .26 * v + .24 * smoothstep(0., .16, width);
@@ -175,8 +178,7 @@ SOFTWARE.
       float x = p.x;
       float t = time;
       float glow = exp(-2.8 * distance(p, vec2(.24 + .16 * sin(t), .64)));
-      vec3 sky = mix(vec3(.065,.055,.17), vec3(.37,.21,.48), glow);
-      vec3 color = mix(sky, mix(vec3(.92,.92,1.), vec3(1.,.88,.77), glow), day);
+      vec3 color = background + glow * mix(vec3(.305,.155,.31), vec3(.08,-.04,-.23), day);
       vec3 indigo=stops[0], violet=stops[1], ice=stops[2], rose=stops[3], amber=stops[4];
       // Offset each tangent locally, keeping the middle of the composition independent.
       float bend = x*(1.-x)*(tilt.x*(1.-x)*(1.-x) - tilt.y*x*x);
@@ -193,7 +195,7 @@ SOFTWARE.
       if(count>2.) color = silk(color,p,.42+rise-.14*a*sin(u-.56*t-.3),.18*cos(q*(3.8*x+.34*t-.9)),violet,indigo,.4*t);
       if(count>3.) color = silk(color,p,.35+rise-.105*a*sin(u+.41*t+.1),.14*cos(q*(4.2*x-.33*t-1.490796)),ice,violet,3.+.5*t);
       if(count>4.) color = silk(color,p,.08+rise-.13*a*sin(u-.35*t+.2),.22*cos(q*(2.5*x-.21*t+.3)),indigo,ice,4.-.7*t);
-      color = mix(mix(vec3(.1,.08,.19),vec3(.95,.94,.99),day),color,contrast);
+      color = mix(background, color, contrast);
       gl_FragColor = vec4(color,1.);
     }
   `;
@@ -228,9 +230,11 @@ SOFTWARE.
         gl.uniform2f(resolution, canvas.width, canvas.height);
         gl.uniform1f(theme, Number(day));
         gl.uniform3fv(uniform("stops[0]"), ramp());
+        gl.uniform3fv(uniform("background"), rgb(day ? settings.backgroundLight : settings.backgroundDark));
         gl.uniform1f(uniform("count"), settings.count);
         gl.uniform1f(uniform("contrast"), settings.contrast / 100);
-        const slope = (degrees) => (Math.tan((degrees * Math.PI) / 180) * canvas.width) / canvas.height;
+        const slope = (degrees) =>
+          Math.tan((degrees * Math.PI) / 180) * Math.min(2, canvas.width / canvas.height);
         gl.uniform2f(uniform("tilt"), slope(settings.entry), slope(settings.exit));
         gl.uniform3f(
           uniform("shape"),

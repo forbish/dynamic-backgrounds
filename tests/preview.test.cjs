@@ -165,8 +165,8 @@ test("zero drift flattens bounds without changing the ray pad and restores the p
     assert.equal(config.drift, 0);
     await drift.fill("200");
     assert.equal(await page.inputValue("#control-speed-min"), before);
-    assert.equal(await page.inputValue("#control-scale-min"), "55");
-    assert.equal(await page.inputValue("#control-scale-max"), "145");
+    assert.equal(await page.inputValue("#control-scale-min"), name === "gradient-ribbons" ? "70" : "55");
+    assert.equal(await page.inputValue("#control-scale-max"), name === "gradient-ribbons" ? "135" : "145");
   }
 });
 

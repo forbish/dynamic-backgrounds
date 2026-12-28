@@ -7,6 +7,7 @@
 - **Speed, scale and thickness** drift between two limits. Set drift rate to zero for fixed values.
 - **Waves, wave height and twist** set the shape. Entry and exit tilt bend the ends independently.
 - **Edge radius, shadow and sheen** control the rounded highlight and depth. Choose a palette or set two custom colours.
+- **Light background** and **Dark background** set the base under the soft glow. They follow the active theme independently of the ribbon palette.
 
 Copy the `gradient-ribbons` folder beside your page. Omit `data-config` for defaults.
 

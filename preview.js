@@ -466,7 +466,7 @@
     hex.value = values[key] = /^#[0-9a-f]{6}$/i.test(raw) ? raw.toLowerCase() : range.value;
     button.style.backgroundColor = hex.value;
     function change(value) {
-      swatchesEdited = true;
+      if (key === "low" || key === "high") swatchesEdited = true;
       values[key] = value;
       button.style.backgroundColor = value;
       updateCustomPreview();
@@ -626,6 +626,8 @@
       "palette",
       "low",
       "high",
+      "backgroundLight",
+      "backgroundDark",
       "colour",
       "contrast",
       "hue",

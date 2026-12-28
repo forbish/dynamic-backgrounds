@@ -2,6 +2,34 @@ const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const { gallery, open, visit, url, renderers } = require("./fixture.cjs");
 
+test("a single ribbon stays visible through every twist at minimum thickness", async (t) => {
+  const page = await gallery(
+    t,
+    "gradient-ribbons?seed=1&theme=dark&count=1&thickness=5&twist=300&entry=0&waves=0&amplitude=0&palette=custom&low=%23ffffff&high=%23ffffff"
+  );
+  assert.equal(await page.inputValue("#control-thickness-min"), "25");
+  assert.equal(await page.inputValue("#control-twist"), "160");
+  const frame = page.frames().at(-1);
+  await frame.waitForFunction(() => {
+    const gl = document.querySelector("canvas").getContext("webgl");
+    const program = gl.getParameter(gl.CURRENT_PROGRAM);
+    return gl.getUniform(program, gl.getUniformLocation(program, "count")) === 1;
+  });
+  const narrowest = await frame.evaluate(() => {
+    const gl = document.querySelector("canvas").getContext("webgl");
+    const { width, height } = gl.canvas;
+    const pixels = new Uint8Array(width * height * 4);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.readPixels(0, 0, width, height, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+    const columns = new Uint16Array(width);
+    for (let i = 0; i < pixels.length; i += 4) {
+      if (pixels[i] > 115) columns[(i / 4) % width]++;
+    }
+    return Math.min(...columns);
+  });
+  assert.ok(narrowest >= 3, "a twist collapsed to " + narrowest + " pixels");
+});
+
 test("slow frames lower resolution in bounds and sustained recovery restores it", async (t) => {
   const page = await open(t, { reducedMotion: "no-preference" });
   await page.addInitScript(() => {
