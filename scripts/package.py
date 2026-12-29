@@ -11,7 +11,13 @@ from urllib.request import HTTPRedirectHandler, build_opener
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 ROOT = Path(__file__).resolve().parents[1]
-STYLED = ("shape-field", "shape-canvas", "shape-bokeh", "canyon-flow")
+STYLED = (
+    "shape-field",
+    "shape-canvas",
+    "shape-bokeh",
+    "canyon-flow",
+    "gradient-ribbons",
+)
 RENDERERS = (*STYLED, "kaleidoscope")
 COMPONENTS = (*RENDERERS, "preview")
 RUNTIME = {

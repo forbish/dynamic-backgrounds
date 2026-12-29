@@ -39,6 +39,14 @@
       "assets/favicon.png"
     ]
   },
+  "gradient-ribbons": {
+    "changelog": "gradient-ribbons/CHANGELOG.md",
+    "paths": [
+      "gradient-ribbons/index.html",
+      "gradient-ribbons/gradient-ribbons.js",
+      "gradient-ribbons/gradient-ribbons.css"
+    ]
+  },
   "canyon-flow": {
     "changelog": "canyon-flow/CHANGELOG.md",
     "paths": [
