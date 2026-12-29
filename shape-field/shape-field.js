@@ -361,6 +361,7 @@ SOFTWARE.
       if (hasImpressions()) gl.uniform4fv(placement, positions);
       if (refreshScreen || hasImpressions()) gl.uniform4fv(profile, shapes);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
+      if (meter) meter.draws++;
     };
   }
 
@@ -512,6 +513,7 @@ SOFTWARE.
   let frame;
   let elapsed = 0;
 
+  const meter = document.currentScript?.frameMeter;
   let fps = 60,
     quality = 0;
   function startAnimation(render) {
@@ -525,6 +527,7 @@ SOFTWARE.
     function tick(now) {
       frame = requestAnimationFrame(tick);
       if (now <= lastTick) return;
+      meter?.sample(now, fps, quality);
 
       // Measure the browser before skipping draws so a capped renderer can recover.
       windowMs += Math.min(150, now - lastTick);
@@ -552,7 +555,7 @@ SOFTWARE.
         }
       }
 
-      const interval = 1000 / fps;
+      const interval = 1000 / (meter?.cap === 120 ? 120 : fps);
       const ms = now - lastDraw;
       const budget = ms + carry;
       if (budget < interval - 0.25) return;

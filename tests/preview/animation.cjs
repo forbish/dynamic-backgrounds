@@ -1,3 +1,5 @@
+const { resolve } = require("node:path");
+const { pathToFileURL } = require("node:url");
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const { open, url, renderers } = require("./fixture.cjs");
@@ -158,4 +160,58 @@ test("hidden tabs and reduced motion stop standalone loops and resume without ca
     await page.waitForFunction(() => window.ready(), null, { polling: 25 });
     assert.equal(await page.evaluate(() => tick(120, 1000 / 120)), 60, name);
   }
+});
+
+test("the experimental cap requires sustained refresh and leaves heavy Bokeh at 60", async (t) => {
+  const page = await withClock(t);
+  const trial = pathToFileURL(resolve("120hz.html")).href;
+  async function run(query) {
+    await page.goto(trial + "?" + query);
+    await page.waitForFunction(() => window.ready(), null, { polling: 25 });
+  }
+  for (const name of [...renderers, "gradient-ribbons"]) {
+    await run("wall=" + name);
+    const counts = await page.evaluate(() => {
+      const second = () => tick(120, 1000 / 120);
+      const warm = second();
+      tick(180, 1000 / 120);
+      const fast = second(),
+        solvesAt120 = window.solves;
+      tick(3, 1000 / 60);
+      const backoff = second();
+      tick(1200, 1000 / 120);
+      const recovered = tick(144, 1000 / 144);
+      return { warm, fast, solvesAt120, backoff, recovered };
+    });
+    assert.deepEqual([counts.warm, counts.fast, counts.backoff, counts.recovered], [60, 120, 60, 120], name);
+    if (name === "shape-canvas") assert.equal(counts.solvesAt120, 20);
+  }
+  for (const query of ["hz=60", "wall=shape-bokeh&heavy=1"]) {
+    await run(query);
+    assert.deepEqual(
+      await page.evaluate(() => {
+        tick(480, 1000 / 120);
+        return [tick(120, 1000 / 120), document.getElementById("cap").textContent];
+      }),
+      [60, "60"],
+      query
+    );
+  }
+});
+
+test("the trial reports a 60 Hz clock honestly and keeps readings across quality changes", async (t) => {
+  const page = await withClock(t);
+  await page.goto(pathToFileURL(resolve("120hz.html")).href);
+  await page.waitForFunction(() => window.ready(), null, { polling: 25 });
+  const result = await page.evaluate(() => {
+    const stats = () => ["browser", "draws", "cap"].map((id) => document.getElementById(id).textContent);
+    tick(240, 1000 / 60);
+    const normal = stats();
+    tick(60, 100);
+    const slow = stats();
+    Object.defineProperty(document, "hidden", { value: true, configurable: true });
+    document.dispatchEvent(new Event("visibilitychange"));
+    return [normal, slow, stats(), window.ready()];
+  });
+  assert.deepEqual(result, [["60", "60", "60"], ["10", "10", "24"], ["–", "–", "–"], false]);
 });

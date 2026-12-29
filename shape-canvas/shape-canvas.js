@@ -934,7 +934,7 @@ SOFTWARE.
       if (flat) return fine.read;
       if (!phase) {
         // Keep each blend the same length even if the frame cap changes mid-solve.
-        steps = fps === 60 ? 3 : 2;
+        steps = meter?.cap === 120 ? 6 : fps === 60 ? 3 : 2;
         if (lastSurface) {
           const spare = lastSurface;
           lastSurface = fine.read;
@@ -965,6 +965,7 @@ SOFTWARE.
       if (settings.colour[1] > 0) gl.uniform4fv(shade.washes, washData);
       gl.uniform3fv(shade.lamp, light);
       render(null, display);
+      if (meter) meter.draws++;
     };
   }
 
@@ -1029,6 +1030,7 @@ SOFTWARE.
 
   let draw, frame;
 
+  const meter = document.currentScript?.frameMeter;
   let fps = 60,
     quality = 0;
   function startAnimation(render) {
@@ -1042,6 +1044,7 @@ SOFTWARE.
     function tick(now) {
       frame = requestAnimationFrame(tick);
       if (now <= lastTick) return;
+      meter?.sample(now, fps, quality);
 
       // Measure the browser before skipping draws so a capped renderer can recover.
       windowMs += Math.min(150, now - lastTick);
@@ -1069,7 +1072,7 @@ SOFTWARE.
         }
       }
 
-      const interval = 1000 / fps;
+      const interval = 1000 / (meter?.cap === 120 ? 120 : fps);
       const ms = now - lastDraw;
       const budget = ms + carry;
       if (budget < interval - 0.25) return;
