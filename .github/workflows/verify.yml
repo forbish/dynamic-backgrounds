@@ -45,7 +45,7 @@ jobs:
             test "$GITHUB_EVENT_NAME" != workflow_dispatch
             [[ "$BASE" =~ ^[0-9a-f]{40}$ ]]
             git merge-base --is-ancestor "$BASE" "$GITHUB_SHA"
-            test "$(git rev-parse "$BASE^")" = e2bfa13bd509c631b4ded03c2d72b0631312a79d
+            test "$(git rev-parse "$BASE^")" = 3f95a67402c80c8421fb4b46166720ef34f08cab
             git show "$BASE:.github/gradient-ribbons.registration" > "$RUNNER_TEMP/approved"
             test -s "$RUNNER_TEMP/approved"
             git diff-tree -r --no-commit-id --raw --no-renames --no-abbrev "$BASE" "$GITHUB_SHA" > "$RUNNER_TEMP/actual"
