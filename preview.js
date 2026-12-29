@@ -466,7 +466,7 @@
     hex.value = values[key] = /^#[0-9a-f]{6}$/i.test(raw) ? raw.toLowerCase() : range.value;
     button.style.backgroundColor = hex.value;
     function change(value) {
-      swatchesEdited = true;
+      if (key === "low" || key === "high") swatchesEdited = true;
       values[key] = value;
       button.style.backgroundColor = value;
       updateCustomPreview();
@@ -597,7 +597,16 @@
       "drift",
       "motion",
       "scale",
+      "thickness",
       "count",
+      "waves",
+      "amplitude",
+      "twist",
+      "entry",
+      "exit",
+      "bevel",
+      "shadow",
+      "sheen",
       "wide",
       "folds",
       "layers",
@@ -617,6 +626,8 @@
       "palette",
       "low",
       "high",
+      "backgroundLight",
+      "backgroundDark",
       "colour",
       "contrast",
       "hue",
@@ -698,7 +709,7 @@
     input.max = range.max;
     input.step = range.step;
     const raw = params.get(key);
-    input.value = fixed ?? (/^\d+(?:\.\d+)?$/.test(raw) ? raw : range.value);
+    input.value = fixed ?? (/^-?\d+(?:\.\d+)?$/.test(raw) ? raw : range.value);
     label.textContent = range.label;
     label.append(output);
     row.append(label, input);

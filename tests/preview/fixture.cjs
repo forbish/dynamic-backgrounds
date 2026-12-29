@@ -92,7 +92,14 @@ async function download(page) {
   return Buffer.concat(chunks).toString();
 }
 
-const renderers = ["canyon-flow", "shape-bokeh", "shape-field", "shape-canvas", "kaleidoscope"];
+const renderers = [
+  "canyon-flow",
+  "gradient-ribbons",
+  "shape-bokeh",
+  "shape-field",
+  "shape-canvas",
+  "kaleidoscope",
+];
 
 function url(path = "") {
   return new URL(path, site).href;

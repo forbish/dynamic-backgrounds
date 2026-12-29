@@ -4,6 +4,11 @@ This file tracks the gallery (`preview`). Each background has its own changelog.
 
 ## [Unreleased]
 
+## [1.1.0]
+
+- Configure and export Gradient Ribbons with mirrored endpoints, adjustable twists and separate light and dark backgrounds.
+- Preserve negative entry and exit angles in shared links.
+
 ## [1.0.2]
 
 - Restore glass controls in WebKit and keep panels and menus opaque when Reduce Transparency is enabled.
