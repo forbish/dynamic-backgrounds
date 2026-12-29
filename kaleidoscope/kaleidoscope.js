@@ -116,7 +116,6 @@ SOFTWARE.
   const gl = canvas.getContext("webgl", { antialias: false, depth: false, stencil: false, alpha: false });
   let draw,
     frame,
-    last,
     inspected = false;
   let time = seeded ? unitRandom() * 120 : 0,
     paused = inGallery; // Wait for the gallery’s first configuration before advancing.
@@ -262,40 +261,55 @@ SOFTWARE.
     };
   }
 
-  // Measure delivered frames after throttling. Ignore isolated stalls and allow
-  // normal frame quantization on displays that don't divide evenly into our cap.
-  let frameBudget = 0;
-  let quality = 0,
-    windowMs = 0,
-    samples = 0,
-    healthy = 0;
-  function adjustResolution(ms) {
-    windowMs += Math.min(ms, 150);
-    samples++;
-    if (windowMs < 2000) return false;
-    const average = windowMs / samples;
-    windowMs = samples = 0;
-    healthy = average < 34 ? healthy + 1 : 0;
-    if (average > 35 && quality < 2) quality++;
-    else if (healthy >= 6 && quality > 0) quality--;
-    else return false;
-    healthy = 0;
-    return true;
-  }
+  let fps = 60,
+    quality = 0;
+  function startAnimation(render) {
+    let lastTick = performance.now(),
+      lastDraw = lastTick,
+      carry = 0,
+      windowMs = 0,
+      samples = 0,
+      healthy = 0;
 
-  function animate(now) {
-    frame = requestAnimationFrame(animate);
-    // Carry fractional refresh intervals across display ticks.
-    const interval = 1000 / 60;
-    const budget = now - last + frameBudget;
-    if (budget < interval - 0.25) return;
-    frameBudget = Math.max(0, Math.min(interval - 0.5, budget - interval));
-    const dt = Math.min(100, now - last) / 1000;
-    time += (dt * speed(dt)) / 200;
-    const resizeFrame = adjustResolution(now - last);
-    last = now;
-    if (resizeFrame) return refresh();
-    draw(dt);
+    function tick(now) {
+      frame = requestAnimationFrame(tick);
+      if (now <= lastTick) return;
+
+      // Measure the browser before skipping draws so a capped renderer can recover.
+      windowMs += Math.min(150, now - lastTick);
+      lastTick = now;
+      samples++;
+      if (windowMs >= 2000) {
+        const average = windowMs / samples;
+        windowMs = samples = 0;
+        if (average > 36) fps = 24;
+        else if (average > 21 && fps === 60) fps = 30;
+        if (average > 48 && quality < 2) {
+          quality++;
+          return refresh();
+        }
+        // Restore detail first, then one rate at a time after six healthy windows.
+        const recoverBelow = quality ? 43 : fps === 24 ? 34.5 : 18.5;
+        healthy = average < recoverBelow ? healthy + 1 : 0;
+        if (healthy === 6) {
+          healthy = 0;
+          if (quality) {
+            quality--;
+            return refresh();
+          }
+          fps = fps === 24 ? 30 : 60;
+        }
+      }
+
+      const interval = 1000 / fps;
+      const ms = now - lastDraw;
+      const budget = ms + carry;
+      if (budget < interval - 0.25) return;
+      carry = Math.max(0, Math.min(interval - 0.5, budget - interval));
+      lastDraw = now;
+      render(Math.min(100, ms) / 1000);
+    }
+    frame = requestAnimationFrame(tick);
   }
 
   function refresh() {
@@ -325,9 +339,10 @@ SOFTWARE.
     }
     draw(0, light);
     if (settings.contrast && !paused && !reduced.matches) {
-      frameBudget = windowMs = samples = healthy = 0;
-      last = performance.now();
-      frame = requestAnimationFrame(animate);
+      startAnimation((dt) => {
+        time += (dt * speed(dt)) / 200;
+        draw(dt);
+      });
     }
   }
 

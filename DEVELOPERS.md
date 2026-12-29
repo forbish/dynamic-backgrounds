@@ -25,9 +25,20 @@ python -B scripts/package.py check
 
 Browser tests stage the gallery in a temporary folder and simulate CDN pins locally. Published builds check the stable release catalog, Git tags and live jsDelivr responses. Local tests never need a published repository.
 
+## Animation budget
+
+Keep `startAnimation` in sync across the standalone scripts. Exports run the same loop without the gallery.
+
+- Measure browser frame intervals **before** skipping draws. Over roughly two seconds, an average above 21 ms caps drawing at 30 fps, above 36 ms at 24 fps. Count at most 150 ms per stall.
+- Above 48 ms, reduce each canvas dimension to 85%, then 70% of its usual limit. Never change the visitor’s settings.
+- Restore one step after six healthy windows. Restore detail first (below 43 ms), then 30 fps (below 34.5 ms) and 60 fps (below 18.5 ms).
+- Stop the loop for hidden tabs, reduced motion and paused or static scenes. Restart the clock on resume.
+
+The browser tests simulate callback timing. When changing shaders, compare GPU draw time and seeded frames on the same hardware at the same resolution and rate.
+
 ## Project tools in `scripts/`
 
-- `previews.cjs` generates the README images in `assets/`. Run `npm run previews` for all five or `npm run previews -- kaleidoscope` for one.
+- `previews.cjs` generates the README images in `assets/`. Run `npm run previews` for the whole collection or `npm run previews -- kaleidoscope` for one background.
 - `package.py` validates files, builds release ZIPs and stages Pages.
 
 ## Workflow tools in `.github/scripts/`

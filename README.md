@@ -7,7 +7,7 @@
 ![Language: CSS](https://img.shields.io/badge/language-CSS-663399?logo=css&logoColor=white)
 ![Language: JavaScript](https://img.shields.io/badge/language-JavaScript-F7DF1E?logo=javascript&logoColor=white)
 
-Five parametric WebGL website backgrounds, built with pure CSS and vanilla JavaScript. All five support light and dark themes and reduced motion, with no runtime dependencies.
+A collection of parametric WebGL website backgrounds built with pure CSS and vanilla JavaScript. Each supports light and dark themes and reduced motion, with no runtime dependencies.
 
 **[Open configurator](https://forbish.github.io/dynamic-backgrounds/)**
 
@@ -24,6 +24,7 @@ Five parametric WebGL website backgrounds, built with pure CSS and vanilla JavaS
 - Diamonds show live values. A dot marks a changed setting. Double-click a slider to reset it.
 - **Reload** generates a new arrangement with the same settings.
 - **Export → Copy link** shares your settings. Tick **Keep starting arrangement** to repeat the starting layout.
+- Animations aim for 60 fps, ease back to 30 or 24 under load and pause in hidden tabs. This works in exports too.
 - Embeds follow your app’s theme, then the system. Set `data-theme="light"` or `"dark"` on `<html>` or `<body>` to choose a theme.
 
 </details>

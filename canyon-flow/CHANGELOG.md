@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+## [1.0.2] - 2026-12-30
+
+- Adapt between 60, 30 and 24 fps under load, restoring detail before frame rate.
+- Cache terrain noise on supported GPUs and calculate uncached samples directly.
+
 ## [1.0.1] - 2026-12-26
 
 - Standardise the standalone example and renderer formatting without changing the public configuration.

@@ -241,43 +241,50 @@ SOFTWARE.
       // A cool base with warm light reflected up the leading edge of the arc.
       float bowl = arc(uv, motion[0]);
       float bounce = exp(-abs(bowl) / 183.);
-      vec3 color = mix(mist, pearl, .21 + .69 * bounce);
-      color += vec3(7., 2., -2.) * bounce;
-      color -= 9. * smoothstep(.6, 1., uv.x) * (1. - uv.y);
-
-      // Two sheets slipping past one another at the far corner.
-      float ledge = cut(uv, vec2(.875, .227), motion[1].w, motion[1]);
-      float reach = smoothstep(.30, .94, uv.x);
-      vec3 underside = mix(pearl, bone, .35) - 8. * reach;
-      color = relief(color, mix(color, underside, reach), ledge,
-                     (.53 + .41 * motion[1].z) * reach, reach);
-
-      float corner = cut(uv, vec2(.89, .104), motion[2].w, motion[2]);
-      vec3 fold = mix(pearl, mist, .28) - 12. * (1. - smoothstep(0., .24, uv.y));
-      color = relief(color, fold, corner, .65 + .52 * motion[2].z, .69);
-
       // Main sheet. A long, shallow bow keeps the cut from feeling rigid.
       vec2 normal = motion[3].xy;
       vec2 point = (uv - .5) * size;
       float along = dot(point, vec2(normal.y, -normal.x)) / 1672.;
       float edge = dot(point, normal) - motion[3].w - 44. * along * along;
-      float offset = along + .13;
-      float light = exp(-12. * offset * offset);
-      vec3 sheet = pearl + mix(-13., 2., light) * (1. - .65 * uv.y);
-      sheet = mix(sheet, mist, .48 * smoothstep(.55, 1.1, uv.y));
-      sheet += vec3(12., 8., 5.) * exp(-abs(edge) / 42.);
       float sheetLift = .82 + .38 * motion[3].z;
-      color = relief(color, sheet, edge, sheetLift, 1.);
-
-      // The lower-left corner of that plane flares into a narrow second lip.
-      float lip = cut(uv, vec2(.17, .87), -.76, motion[1] * .48);
-      float fade = (1. - smoothstep(.09, .36, uv.x)) * smoothstep(0., 6., -edge);
-      color = relief(color, color, lip, fade * (.51 + .43 * motion[1].y), fade);
-
       float disc = arc(uv, motion[4]);
-      vec3 cap = mix(pearl, bone, .55) - 6. + 10. * exp(-abs(disc) / 80.);
       float discLift = .90 + .54 * motion[4].z;
-      color = relief(color, cap, disc, discLift, .90);
+      vec3 color = vec3(0.);
+      // Opaque sheets completely cover the ones behind them.
+      if (disc > -pixel && bowl > -pixel) {
+        if (edge > -pixel) {
+          color = mix(mist, pearl, .21 + .69 * bounce);
+          color += vec3(7., 2., -2.) * bounce;
+          color -= 9. * smoothstep(.6, 1., uv.x) * (1. - uv.y);
+
+          // Two sheets slipping past one another at the far corner.
+          float ledge = cut(uv, vec2(.875, .227), motion[1].w, motion[1]);
+          float reach = smoothstep(.30, .94, uv.x);
+          vec3 underside = mix(pearl, bone, .35) - 8. * reach;
+          color = relief(color, mix(color, underside, reach), ledge,
+                         (.53 + .41 * motion[1].z) * reach, reach);
+
+          float corner = cut(uv, vec2(.89, .104), motion[2].w, motion[2]);
+          vec3 fold = mix(pearl, mist, .28) - 12. * (1. - smoothstep(0., .24, uv.y));
+          color = relief(color, fold, corner, .65 + .52 * motion[2].z, .69);
+        }
+        float offset = along + .13;
+        float light = exp(-12. * offset * offset);
+        vec3 sheet = pearl + mix(-13., 2., light) * (1. - .65 * uv.y);
+        sheet = mix(sheet, mist, .48 * smoothstep(.55, 1.1, uv.y));
+        sheet += vec3(12., 8., 5.) * exp(-abs(edge) / 42.);
+        color = relief(color, sheet, edge, sheetLift, 1.);
+
+        // The lower-left corner of that plane flares into a narrow second lip.
+        float lip = cut(uv, vec2(.17, .87), -.76, motion[1] * .48);
+        float fade = (1. - smoothstep(.09, .36, uv.x)) * smoothstep(0., 6., -edge);
+        color = relief(color, color, lip, fade * (.51 + .43 * motion[1].y), fade);
+      }
+
+      if (bowl > -pixel) {
+        vec3 cap = mix(pearl, bone, .55) - 6. + 10. * exp(-abs(disc) / 80.);
+        color = relief(color, cap, disc, discLift, .90);
+      }
 
       // The opposite arc presses into the stock. Reflected light grazes its edge.
       vec3 inset = mix(mist, pearl, clamp(1.55 - 1.5 * uv.x, 0., 1.));
@@ -504,41 +511,56 @@ SOFTWARE.
 
   let frame;
   let elapsed = 0;
-  let last = 0;
 
-  // Measure delivered frames after throttling. Ignore isolated stalls and allow
-  // normal frame quantization on displays that don't divide evenly into our cap.
-  let frameBudget = 0;
-  let quality = 0,
-    windowMs = 0,
-    samples = 0,
-    healthy = 0;
-  function adjustResolution(ms) {
-    windowMs += Math.min(ms, 150);
-    samples++;
-    if (windowMs < 2000) return false;
-    const average = windowMs / samples;
-    windowMs = samples = 0;
-    healthy = average < 53 ? healthy + 1 : 0;
-    if (average > 60 && quality < 2) quality++;
-    else if (healthy >= 6 && quality > 0) quality--;
-    else return false;
-    healthy = 0;
-    return true;
-  }
+  let fps = 60,
+    quality = 0;
+  function startAnimation(render) {
+    let lastTick = performance.now(),
+      lastDraw = lastTick,
+      carry = 0,
+      windowMs = 0,
+      samples = 0,
+      healthy = 0;
 
-  function animate(now) {
-    frame = requestAnimationFrame(animate);
-    // Carry fractional refresh intervals so 30 Hz can deliver 24 fps.
-    const interval = 1000 / 24;
-    const budget = now - last + frameBudget;
-    if (budget < interval - 0.25) return;
-    frameBudget = Math.max(0, Math.min(interval - 0.5, budget - interval));
-    update(Math.min(now - last, 100) / 1000);
-    const resizeFrame = adjustResolution(now - last);
-    last = now;
-    if (resizeFrame) return refresh();
-    draw();
+    function tick(now) {
+      frame = requestAnimationFrame(tick);
+      if (now <= lastTick) return;
+
+      // Measure the browser before skipping draws so a capped renderer can recover.
+      windowMs += Math.min(150, now - lastTick);
+      lastTick = now;
+      samples++;
+      if (windowMs >= 2000) {
+        const average = windowMs / samples;
+        windowMs = samples = 0;
+        if (average > 36) fps = 24;
+        else if (average > 21 && fps === 60) fps = 30;
+        if (average > 48 && quality < 2) {
+          quality++;
+          return refresh();
+        }
+        // Restore detail first, then one rate at a time after six healthy windows.
+        const recoverBelow = quality ? 43 : fps === 24 ? 34.5 : 18.5;
+        healthy = average < recoverBelow ? healthy + 1 : 0;
+        if (healthy === 6) {
+          healthy = 0;
+          if (quality) {
+            quality--;
+            return refresh();
+          }
+          fps = fps === 24 ? 30 : 60;
+        }
+      }
+
+      const interval = 1000 / fps;
+      const ms = now - lastDraw;
+      const budget = ms + carry;
+      if (budget < interval - 0.25) return;
+      carry = Math.max(0, Math.min(interval - 0.5, budget - interval));
+      lastDraw = now;
+      render(Math.min(100, ms) / 1000);
+    }
+    frame = requestAnimationFrame(tick);
   }
 
   function refresh() {
@@ -564,9 +586,10 @@ SOFTWARE.
     draw(true);
     const moving = sheetMoves() || hasImpressions();
     if (moving && settings.contrast && !paused && !reduced.matches) {
-      frameBudget = windowMs = samples = healthy = 0;
-      last = performance.now();
-      frame = requestAnimationFrame(animate);
+      startAnimation((dt) => {
+        update(dt);
+        draw();
+      });
     }
   }
 

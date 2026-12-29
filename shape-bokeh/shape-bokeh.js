@@ -161,7 +161,6 @@ SOFTWARE.
   const gl = canvas.getContext("webgl", { antialias: false, depth: false, stencil: false, alpha: false });
   let draw,
     frame,
-    last,
     inspected = false;
   let paused = inGallery; // Wait for the gallery’s first configuration before advancing.
   const lights = [];
@@ -220,6 +219,8 @@ SOFTWARE.
     uniform vec2 resolution;
     uniform vec4 lights[${ranges.count.max}];
     uniform int count;
+    uniform sampler2D layer;
+    uniform int stage; // 0 direct, 1 soft lights, 2 full-resolution finish
     uniform vec4 tintA, tintB;
     uniform vec3 stops[5];
     vec3 paletteAt(float t) {
@@ -279,12 +280,9 @@ SOFTWARE.
       return 1. + sign(h.x - h.y) * sqrt(min(dot(edge,edge), dot(notch,notch))) / .6;
     }
 
-    void main() {
-      vec2 uv = gl_FragCoord.xy / resolution;
+    vec3 illuminate(vec2 uv, vec3 pearl) {
       vec2 aspect = resolution / sqrt(resolution.x * resolution.y);
       float day = style.x;
-      // Shape Field's paper stock, lit from the upper left.
-      vec3 pearl = mix(vec3(35.,39.,47.), vec3(239.,234.,231.), day) / 255.;
       vec3 bone = mix(vec3(53.,50.,53.), vec3(244.,235.,227.), day) / 255.;
       vec3 mist = mix(vec3(23.,31.,43.), vec3(209.,213.,221.), day) / 255.;
       vec3 col = mix(mist, pearl, .78 * wash(uv - vec2(.62,.42)));
@@ -344,7 +342,20 @@ SOFTWARE.
         }
       }
       float luma = dot(col, vec3(.299,.587,.114));
-      col = mix(vec3(luma), col, min(style.z, 1.8));
+      return mix(vec3(luma), col, min(style.z, 1.8));
+    }
+
+    void main() {
+      vec2 view = stage == 1 ? ceil(resolution * .5) : resolution;
+      vec2 uv = gl_FragCoord.xy / view;
+      vec3 pearl = mix(vec3(35.,39.,47.), vec3(239.,234.,231.), style.x) / 255.;
+      vec3 col;
+      if (stage == 2) col = texture2D(layer,uv).rgb;
+      else col = illuminate(uv,pearl);
+      if (stage == 1) {
+        gl_FragColor = vec4(col,1.);
+        return;
+      }
       if (style.w > 0.) {
         vec3 seed = fract(gl_FragCoord.xyx * vec3(.1031,.103,.0973));
         seed += dot(seed, seed.yzx + 33.33);
@@ -425,7 +436,44 @@ SOFTWARE.
       }
     }
 
-    let active = false;
+    const stage = gl.getUniformLocation(program, "stage");
+    const texture = gl.createTexture();
+    const buffer = gl.createFramebuffer();
+    let lightWidth, lightHeight, complete;
+    function softLights(width, height) {
+      // Keep small or sharply defined lights and all starbursts at native resolution.
+      if (
+        !texture ||
+        !buffer ||
+        settings.aperture !== "circle" ||
+        settings.starburst ||
+        settings.count < 8 ||
+        settings.blur[0] < 10 ||
+        settings.scale[0] < 30 ||
+        settings.contrast > 100 ||
+        settings.glow > 100 ||
+        // A resolution cut must never switch the lights back to the more expensive path.
+        Math.min(innerWidth, innerHeight) * devicePixelRatio <= 360
+      )
+        return false;
+      const w = Math.ceil(width / 2),
+        h = Math.ceil(height / 2);
+      if (lightWidth === w && lightHeight === h) return complete;
+      lightWidth = w;
+      lightHeight = h;
+      gl.bindTexture(gl.TEXTURE_2D, texture);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, buffer);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texture, 0);
+      complete = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      return complete;
+    }
+
+    let active, soft;
     return (dt, day) => {
       if (day !== undefined) {
         const { width, height } = canvas;
@@ -435,48 +483,77 @@ SOFTWARE.
         setLens();
         active = visibleLights();
         gl.uniform1i(count, active ? settings.count : 0);
+        soft = active && softLights(width, height);
+        if (!soft) gl.uniform1i(stage, 0);
       }
       if (active) {
         position(dt);
         gl.uniform4fv(points, lightData);
       }
+      if (soft) {
+        gl.bindTexture(gl.TEXTURE_2D, null);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, buffer);
+        gl.viewport(0, 0, lightWidth, lightHeight);
+        gl.uniform1i(stage, 1);
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+        gl.bindTexture(gl.TEXTURE_2D, texture);
+        gl.viewport(0, 0, canvas.width, canvas.height);
+        gl.uniform1i(stage, 2);
+      }
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     };
   }
 
-  // Measure delivered frames after throttling. Ignore isolated stalls and allow
-  // normal frame quantization on displays that don't divide evenly into our cap.
-  let frameBudget = 0;
-  let quality = 0,
-    windowMs = 0,
-    samples = 0,
-    healthy = 0;
-  function adjustResolution(ms) {
-    windowMs += Math.min(ms, 150);
-    samples++;
-    if (windowMs < 2000) return false;
-    const average = windowMs / samples;
-    windowMs = samples = 0;
-    healthy = average < 53 ? healthy + 1 : 0;
-    if (average > 68 && quality < 2) quality++;
-    else if (healthy >= 6 && quality > 0) quality--;
-    else return false;
-    healthy = 0;
-    return true;
-  }
+  let fps = 60,
+    quality = 0;
+  function startAnimation(render) {
+    let lastTick = performance.now(),
+      lastDraw = lastTick,
+      carry = 0,
+      windowMs = 0,
+      samples = 0,
+      healthy = 0;
 
-  function animate(now) {
-    frame = requestAnimationFrame(animate);
-    // Carry fractional refresh intervals so 30 Hz can deliver 24 fps.
-    const interval = 1000 / 24;
-    const budget = now - last + frameBudget;
-    if (budget < interval - 0.25) return;
-    frameBudget = Math.max(0, Math.min(interval - 0.5, budget - interval));
-    const dt = Math.min(100, now - last) / 1000;
-    const resizeFrame = adjustResolution(now - last);
-    last = now;
-    if (resizeFrame) return refresh();
-    draw(dt);
+    function tick(now) {
+      frame = requestAnimationFrame(tick);
+      if (now <= lastTick) return;
+
+      // Measure the browser before skipping draws so a capped renderer can recover.
+      windowMs += Math.min(150, now - lastTick);
+      lastTick = now;
+      samples++;
+      if (windowMs >= 2000) {
+        const average = windowMs / samples;
+        windowMs = samples = 0;
+        if (average > 36) fps = 24;
+        else if (average > 21 && fps === 60) fps = 30;
+        if (average > 48 && quality < 2) {
+          quality++;
+          return refresh();
+        }
+        // Restore detail first, then one rate at a time after six healthy windows.
+        const recoverBelow = quality ? 43 : fps === 24 ? 34.5 : 18.5;
+        healthy = average < recoverBelow ? healthy + 1 : 0;
+        if (healthy === 6) {
+          healthy = 0;
+          if (quality) {
+            quality--;
+            return refresh();
+          }
+          fps = fps === 24 ? 30 : 60;
+        }
+      }
+
+      const interval = 1000 / fps;
+      const ms = now - lastDraw;
+      const budget = ms + carry;
+      if (budget < interval - 0.25) return;
+      carry = Math.max(0, Math.min(interval - 0.5, budget - interval));
+      lastDraw = now;
+      render(Math.min(100, ms) / 1000);
+    }
+    frame = requestAnimationFrame(tick);
   }
 
   function refresh() {
@@ -495,9 +572,7 @@ SOFTWARE.
     }
     draw(0, light);
     if (visibleLights() && !paused && !reduced.matches) {
-      frameBudget = windowMs = samples = healthy = 0;
-      last = performance.now();
-      frame = requestAnimationFrame(animate);
+      startAnimation(draw);
     }
   }
 

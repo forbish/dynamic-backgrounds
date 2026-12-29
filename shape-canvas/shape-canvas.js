@@ -420,14 +420,15 @@ SOFTWARE.
     });
   }
 
-  function positionMarks() {
+  function positionLight() {
     const u = smooth(progress);
     light[0] = width * (from.x + (to.x - from.x) * u);
     light[1] = height * (from.y + (to.y - from.y) * u);
     light[2] = from.z + (to.z - from.z) * u;
     strength = from.strength + (to.strength - from.strength) * u;
-    if (draw !== drawCSS && settings.depth[1] === 0) return;
+  }
 
+  function positionMarks() {
     marks.forEach((m, i) => {
       const t = m.age - m.peak;
       const phase = t < 0 ? m.age / m.peak : (1 - m.age) / (1 - m.peak);
@@ -775,11 +776,33 @@ SOFTWARE.
       read: target(),
       write: target(),
     }));
+    if (levels.some((level) => !level.read || !level.write)) return drawCSS;
     const fine = levels[0];
+    // Interpolate decoded heights between solves. Packed bytes cannot be averaged independently.
+    let lastSurface = target(),
+      phase = 0,
+      steps;
+    const blend = program(
+      common +
+        `
+      uniform sampler2D source, older;
+      uniform float fraction;
+      void main() {
+        float a = unpackHeight(texture2D(older,uv).ba);
+        float b = unpackHeight(texture2D(source,uv).ba);
+        gl_FragColor = packHeight(mix(a,b,fraction)).xyxy;
+      }
+    `
+    );
 
     function target() {
       const texture = gl.createTexture();
       const buffer = gl.createFramebuffer();
+      if (!texture || !buffer) {
+        gl.deleteTexture(texture);
+        gl.deleteFramebuffer(buffer);
+        return null;
+      }
       gl.bindTexture(gl.TEXTURE_2D, texture);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
@@ -788,6 +811,11 @@ SOFTWARE.
       gl.bindFramebuffer(gl.FRAMEBUFFER, buffer);
       gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texture, 0);
       return { texture, buffer };
+    }
+
+    function allocate({ texture }, { w, h }) {
+      gl.bindTexture(gl.TEXTURE_2D, texture);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
     }
 
     function resize() {
@@ -800,11 +828,20 @@ SOFTWARE.
       levels.forEach((level, index) => {
         level.w = w >> index;
         level.h = h >> index;
-        for (const { texture } of [level.read, level.write]) {
-          gl.bindTexture(gl.TEXTURE_2D, texture);
-          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, level.w, level.h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
-        }
+        allocate(level.read, level);
+        allocate(level.write, level);
       });
+      // Without a history buffer, keep the lower solve rate and light the latest surface.
+      if (lastSurface) {
+        allocate(lastSurface, fine);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, lastSurface.buffer);
+        if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) {
+          gl.deleteTexture(lastSurface.texture);
+          gl.deleteFramebuffer(lastSurface.buffer);
+          lastSurface = null;
+        }
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      }
       return true;
     }
 
@@ -821,6 +858,7 @@ SOFTWARE.
     }
 
     function solveSurface() {
+      positionMarks();
       gl.viewport(0, 0, fine.w, fine.h);
       gl.useProgram(contactPass.id);
       gl.uniform4fv(contactPass.placement, positions);
@@ -885,21 +923,53 @@ SOFTWARE.
       return resized;
     }
 
+    function surface(relight) {
+      // A resize or settings change needs an immediate, unblended result.
+      if (relight !== undefined) {
+        const resized = configureSurface();
+        phase = 0;
+        if (!flat && (resized || !relight)) solveSurface();
+        return fine.read;
+      }
+      if (flat) return fine.read;
+      if (!phase) {
+        // Keep each blend the same length even if the frame cap changes mid-solve.
+        steps = fps === 60 ? 3 : 2;
+        if (lastSurface) {
+          const spare = lastSurface;
+          lastSurface = fine.read;
+          fine.read = spare;
+        }
+        solveSurface();
+      }
+      phase = (phase + 1) % steps;
+      if (!phase || !lastSurface) return fine.read;
+
+      gl.useProgram(blend.id);
+      gl.activeTexture(gl.TEXTURE1);
+      gl.bindTexture(gl.TEXTURE_2D, lastSurface.texture);
+      gl.activeTexture(gl.TEXTURE0);
+      gl.uniform1i(blend.older, 1);
+      gl.uniform1f(blend.fraction, phase / steps);
+      gl.viewport(0, 0, fine.w, fine.h);
+      render(fine.write.buffer, fine.read);
+      return fine.write;
+    }
+
     return (relight) => {
-      // Animation calls draw() directly. Only refresh supplies a relight flag.
-      const resized = relight !== undefined && configureSurface();
-      if (!flat && (resized || !relight)) solveSurface();
+      const display = surface(relight);
       gl.useProgram(shade.id);
       gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
       gl.uniform1f(shade.colour, sampleRange(settings.colour, colour[0]) / 100);
       if (!flat) gl.uniform1f(shade.strength, strength);
       if (settings.colour[1] > 0) gl.uniform4fv(shade.washes, washData);
       gl.uniform3fv(shade.lamp, light);
-      render(null, fine.read);
+      render(null, display);
     };
   }
 
   function drawCSS() {
+    positionMarks();
     paper.style.setProperty("--wash", sampleRange(settings.colour, colour[0]) / 100);
     while (paper.childElementCount > marks.length) paper.lastElementChild.remove();
     marks.forEach((mark, i) => {
@@ -957,41 +1027,57 @@ SOFTWARE.
     });
   }
 
-  let draw, frame, last;
-  // Measure delivered frames after throttling. Ignore isolated stalls and allow
-  // normal frame quantization on displays that don't divide evenly into our cap.
-  let frameBudget = 0;
-  let quality = 0,
-    windowMs = 0,
-    samples = 0,
-    healthy = 0;
-  function adjustResolution(ms) {
-    windowMs += Math.min(ms, 150);
-    samples++;
-    if (windowMs < 2000) return false;
-    const average = windowMs / samples;
-    windowMs = samples = 0;
-    healthy = average < 53 ? healthy + 1 : 0;
-    if (average > 60 && quality < 2) quality++;
-    else if (healthy >= 6 && quality > 0) quality--;
-    else return false;
-    healthy = 0;
-    return true;
-  }
+  let draw, frame;
 
-  function animate(now) {
-    frame = requestAnimationFrame(animate);
-    // Carry fractional refresh intervals so 30 Hz can deliver 24 fps.
-    const interval = 1000 / 24;
-    const budget = now - last + frameBudget;
-    if (budget < interval - 0.25) return;
-    frameBudget = Math.max(0, Math.min(interval - 0.5, budget - interval));
-    advance(Math.min(now - last, 100) / 1000);
-    const resizeFrame = draw !== drawCSS && adjustResolution(now - last);
-    last = now;
-    if (resizeFrame) return refresh();
-    positionMarks();
-    draw();
+  let fps = 60,
+    quality = 0;
+  function startAnimation(render) {
+    let lastTick = performance.now(),
+      lastDraw = lastTick,
+      carry = 0,
+      windowMs = 0,
+      samples = 0,
+      healthy = 0;
+
+    function tick(now) {
+      frame = requestAnimationFrame(tick);
+      if (now <= lastTick) return;
+
+      // Measure the browser before skipping draws so a capped renderer can recover.
+      windowMs += Math.min(150, now - lastTick);
+      lastTick = now;
+      samples++;
+      if (windowMs >= 2000) {
+        const average = windowMs / samples;
+        windowMs = samples = 0;
+        if (average > 36) fps = 24;
+        else if (average > 21 && fps === 60) fps = 30;
+        if (average > 48 && quality < 2) {
+          quality++;
+          return refresh();
+        }
+        // Restore detail first, then one rate at a time after six healthy windows.
+        const recoverBelow = quality ? 43 : fps === 24 ? 34.5 : 18.5;
+        healthy = average < recoverBelow ? healthy + 1 : 0;
+        if (healthy === 6) {
+          healthy = 0;
+          if (quality) {
+            quality--;
+            return refresh();
+          }
+          fps = fps === 24 ? 30 : 60;
+        }
+      }
+
+      const interval = 1000 / fps;
+      const ms = now - lastDraw;
+      const budget = ms + carry;
+      if (budget < interval - 0.25) return;
+      carry = Math.max(0, Math.min(interval - 0.5, budget - interval));
+      lastDraw = now;
+      render(Math.min(100, ms) / 1000);
+    }
+    frame = requestAnimationFrame(tick);
   }
 
   function refresh({ relight = false } = {}) {
@@ -1014,7 +1100,7 @@ SOFTWARE.
       }
     }
     packGeometry();
-    positionMarks();
+    positionLight();
     draw(relight);
     const washMoves =
       draw === drawCSS
@@ -1022,9 +1108,11 @@ SOFTWARE.
         : settings.colour[1] > 0;
     const moving = (draw === drawCSS || settings.contrast > 0) && (settings.depth[1] > 0 || washMoves);
     if (moving && !reduced.matches && !paused && enabled.length) {
-      frameBudget = windowMs = samples = healthy = 0;
-      last = performance.now();
-      frame = requestAnimationFrame(animate);
+      startAnimation((dt) => {
+        advance(dt);
+        positionLight();
+        draw();
+      });
     }
   }
 
