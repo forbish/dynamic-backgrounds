@@ -2,40 +2,25 @@ const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const { gallery, open, visit, url, renderers } = require("./fixture.cjs");
 
-test("slow frames lower resolution in bounds and sustained recovery restores it", async (t) => {
+test("missing optional WebGL buffers keep drawing with the direct paths", async (t) => {
   const page = await open(t, { reducedMotion: "no-preference" });
   await page.addInitScript(() => {
-    let now = 0,
-      next;
-    performance.now = () => now;
-    window.requestAnimationFrame = (fn) => {
-      next = fn;
-      return 1;
+    const gl = WebGLRenderingContext.prototype;
+    gl.checkFramebufferStatus = function () {
+      return this.FRAMEBUFFER_UNSUPPORTED;
     };
-    window.cancelAnimationFrame = () => {
-      next = null;
+    const draw = gl.drawArrays;
+    window.draws = 0;
+    gl.drawArrays = function (...args) {
+      draw.apply(this, args);
+      if (!this.getParameter(this.FRAMEBUFFER_BINDING)) window.draws++;
     };
-    // Exercise real animation scheduling without rendering thousands of GPU passes.
-    WebGLRenderingContext.prototype.drawArrays = () => {};
-    window.tick = (count, ms) => {
-      for (let i = 0; i < count; i++) next((now += ms));
-      return document.querySelector("canvas").width;
-    };
-    window.ready = () => !!next;
   });
-  for (const name of renderers) {
-    await page.goto(url() + name + "/index.html");
-    await page.waitForFunction(() => window.ready(), null, { polling: 25 });
-    const widths = await page.evaluate(
-      (ms) => [tick(1, 100), tick(19, 100), tick(60, 100), tick(12000 / ms, ms), tick(12000 / ms, ms)],
-      name === "kaleidoscope" ? 20 : 50
-    );
-    assert.deepEqual(widths, [800, 680, 560, 680, 800], name);
-    const full = await page.evaluate(() => {
-      const width = document.querySelector("canvas").width;
-      return tick(180, 1000 / 30) === width;
-    });
-    assert.ok(full, name + " should keep full resolution at 30 Hz");
+  for (const name of ["canyon-flow", "shape-canvas", "shape-bokeh"]) {
+    await page.goto(url(name + "/index.html"));
+    await page.waitForFunction(() => window.draws >= 4);
+    const error = await page.evaluate(() => document.querySelector("canvas").getContext("webgl").getError());
+    assert.equal(error, 0, name);
   }
 });
 

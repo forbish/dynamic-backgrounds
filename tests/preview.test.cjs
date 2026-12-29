@@ -7,6 +7,7 @@ const { gallery, open, visit, renderers, download, exportConfig } = require("./p
 // One browser and one staged Pages site for all suites.
 require("./preview/exports.cjs");
 require("./preview/rendering.cjs");
+require("./preview/animation.cjs");
 require("./preview/colours.cjs");
 require("./preview/bokeh.cjs");
 
