@@ -1,23 +1,25 @@
 :root {
-  color-scheme: light dark;
+  color-scheme: light;
+  --surface: var(--solid);
+  --frost: none;
   --edge: clamp(14px, 2vw, 28px);
   --right: max(var(--edge), env(safe-area-inset-right));
   --top: max(var(--edge), env(safe-area-inset-top));
-  --ink: light-dark(#201a35, #f6f1fc);
-  --muted: light-dark(#403858, #dfd5f1);
-  --accent: light-dark(#584290, #d5c2fa);
-  --primary: linear-gradient(150deg, light-dark(#fff8ff, #594578), light-dark(#c8b8f4, #352650));
-  --rim: light-dark(#ffffffcf, #e0d2ff4d);
-  --line: light-dark(#32255636, #e1d3ff38);
-  --reflection: light-dark(rgb(255 255 255 / 25%), rgb(229 218 255 / 15%));
-  --solid: light-dark(#eeedf8, #261d3c);
-  --tile: light-dark(#ffffff69, #f1e7ff1a);
-  --glass: light-dark(rgb(250 247 255 / 17%), rgb(24 17 43 / 18%));
-  --surface: var(--solid);
-  --frost: none;
+  --ink: #201a35;
+  --muted: #403858;
+  --accent: #584290;
+  --primary: linear-gradient(150deg, #fff8ff, #c8b8f4);
+  --rim: #ffffffcf;
+  --line: #32255636;
+  --reflection: rgb(255 255 255 / 25%);
+  --solid: #eeedf8;
+  --tile: #ffffff69;
+  --glass: rgb(250 247 255 / 17%);
+  --page: #efeae7;
+  --sun: #8b540a;
   --elevation: 0 14px 40px var(--shadow), inset 0 1px var(--reflection);
-  --scrim: light-dark(#eeedf840, #18112b55);
-  --shadow: light-dark(#372c5d38, #05031285);
+  --scrim: #eeedf840;
+  --shadow: #372c5d38;
   font:
     14px/1.35 -apple-system,
     BlinkMacSystemFont,
@@ -25,14 +27,25 @@
     system-ui,
     sans-serif;
   color: var(--ink);
-  background: light-dark(#efeae7, #23272f);
+  background: var(--page);
 }
 
 :root[data-theme="dark"] {
   color-scheme: dark;
-}
-:root[data-theme="light"] {
-  color-scheme: light;
+  --ink: #f6f1fc;
+  --muted: #dfd5f1;
+  --accent: #d5c2fa;
+  --primary: linear-gradient(150deg, #594578, #352650);
+  --rim: #e0d2ff4d;
+  --line: #e1d3ff38;
+  --reflection: rgb(229 218 255 / 15%);
+  --solid: #261d3c;
+  --tile: #f1e7ff1a;
+  --glass: rgb(24 17 43 / 18%);
+  --page: #23272f;
+  --sun: #eee0ff;
+  --scrim: #18112b55;
+  --shadow: #05031285;
 }
 * {
   box-sizing: border-box;
@@ -91,11 +104,23 @@ svg {
 }
 
 @supports (backdrop-filter: blur(20px)) or (-webkit-backdrop-filter: blur(20px)) {
-  @media not (prefers-reduced-transparency: reduce) {
+  :root {
+    --surface: linear-gradient(145deg, var(--reflection), transparent 58%), var(--glass);
+    --frost: blur(20px) saturate(145%);
+  }
+  @media (max-width: 440px) {
     :root {
-      --surface: linear-gradient(145deg, var(--reflection), transparent 58%), var(--glass);
-      --frost: blur(20px) saturate(145%);
+      --frost: blur(10px) saturate(145%);
+      --picker-frost: blur(5px) saturate(145%);
     }
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  :root {
+    --surface: var(--solid);
+    --frost: none;
+    --picker-frost: none;
   }
 }
 
@@ -124,7 +149,7 @@ svg {
     inset 0 1px var(--reflection);
 }
 #theme {
-  color: light-dark(#8b540a, #eee0ff);
+  color: var(--sun);
 }
 .toolbar button:hover,
 #close:hover {
@@ -227,7 +252,8 @@ select:open + svg {
     box-shadow:
       var(--elevation),
       0 0 0 100vmax var(--scrim);
-    backdrop-filter: var(--frost);
+    -webkit-backdrop-filter: var(--picker-frost, var(--frost));
+    backdrop-filter: var(--picker-frost, var(--frost));
   }
   option {
     display: flex;

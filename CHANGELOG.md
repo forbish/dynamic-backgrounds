@@ -4,6 +4,10 @@ This file tracks the gallery (`preview`). Each background has its own changelog.
 
 ## [Unreleased]
 
+## [1.0.2]
+
+- Restore glass controls in WebKit and keep panels and menus opaque when Reduce Transparency is enabled.
+
 ## [1.0.1] - 2026-12-26
 
 - Optimise the favicon and standardise the gallery source formatting.
