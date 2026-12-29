@@ -53,7 +53,7 @@ To inspect a local merge, run `python -I .github/scripts/component-releases.py B
 ## Add a wallpaper
 
 1. Give it a folder, matching host class, standalone `index.html`, script and optional stylesheet. Include the MIT notice in the script so it travels with HTML exports.
-2. [Migrate release ownership](RELEASING.md#how-ci-selects-releases), then register the gallery option and the files in `scripts/package.py`. Use `data-script-only` if there’s no CSS.
+2. [Migrate release ownership](RELEASING.md#how-ci-selects-releases) with the matching paths in `scripts/package.py`, then add the gallery option. Use `data-script-only` if there’s no CSS.
 3. Add the README, changelog, preview seed and tests. Check both themes, reduced motion and WebGL fallback.
 
 <details>

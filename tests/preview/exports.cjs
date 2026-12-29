@@ -14,6 +14,13 @@ const {
 } = require("./fixture.cjs");
 
 const presets = {
+  "gradient-ribbons": {
+    key: "count",
+    value: 7,
+    uniform: "time",
+    query: "entry=-25&waves=1.5&thickness=60-140",
+    config: { entry: -25, waves: 1.5, thickness: [60, 140] },
+  },
   "canyon-flow": {
     key: "layers",
     value: 24,

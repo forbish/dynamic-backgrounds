@@ -2,6 +2,24 @@ const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const { gallery, open, visit, renderers, exportConfig } = require("./fixture.cjs");
 
+test("ribbon backgrounds follow theme and export independently of the palette", async (t) => {
+  const page = await gallery(t, "gradient-ribbons?theme=light");
+  await page.getByRole("button", { name: "Pick Light background" }).click();
+  await page.fill("#colour-code", "ff0000");
+  await page.click("#colour-done");
+  await page.fill("#control-backgroundDark", "#0000ff");
+  const frame = page.frames().at(-1);
+  for (const channel of [0, 2]) {
+    if (channel === 2) await page.click("#theme");
+    await frame.waitForFunction((index) => {
+      const gl = document.querySelector("canvas").getContext("webgl");
+      const program = gl.getParameter(gl.CURRENT_PROGRAM);
+      return gl.getUniform(program, gl.getUniformLocation(program, "background"))[index] === 1;
+    }, channel);
+  }
+  assert.deepEqual(await exportConfig(page), { backgroundLight: "#ff0000", backgroundDark: "#0000ff" });
+});
+
 test("Canyon Flow custom elevations round-trip and stay out of preset exports", async (t) => {
   const page = await gallery(t, "canyon-flow?palette=twilight");
   const palette = page.locator("#control-palette");
@@ -55,9 +73,8 @@ test("each wallpaper exports custom colours and contrast and resets to its origi
   for (const name of renderers) {
     await visit(page, name);
     await page.selectOption("#control-palette", "custom");
-    const hex = page.locator(".swatch input[type=text]");
-    await hex.first().fill("#0044cc");
-    await hex.last().fill("ffc010");
+    await page.fill("#control-low", "#0044cc");
+    await page.fill("#control-high", "ffc010");
     assert.match(
       await page.locator('#control-palette option[value="custom"]').getAttribute("style"),
       /#0044cc,#ffc010/,

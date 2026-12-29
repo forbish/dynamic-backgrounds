@@ -85,6 +85,7 @@ test("a reduced-motion user can clear a bookmarked pause without losing other ov
 test("range diamonds reflect the renderer's live samples and ignore fixed ranges", async (t) => {
   const page = await open(t);
   for (const [hash, expected] of [
+    ["gradient-ribbons?speed=10-200&scale=75-150&thickness=50-170", { speed: 1, scale: 1, thickness: 1 }],
     ["kaleidoscope?speed=50-250&hue=20-250&scale=100", { speed: 1, hue: 1, scale: 0 }],
     ["shape-field?count=3&speed=40-100&depth=20-100&scale=50-150", { speed: 4, depth: 3, scale: 3 }],
     ["shape-canvas?count=6&wide=2", { speed: 6, scale: 6, depth: 6, feather: 6, tension: 1, colour: 1 }],
@@ -165,8 +166,8 @@ test("zero drift flattens bounds without changing the ray pad and restores the p
     assert.equal(config.drift, 0);
     await drift.fill("200");
     assert.equal(await page.inputValue("#control-speed-min"), before);
-    assert.equal(await page.inputValue("#control-scale-min"), "55");
-    assert.equal(await page.inputValue("#control-scale-max"), "145");
+    assert.equal(await page.inputValue("#control-scale-min"), name === "gradient-ribbons" ? "70" : "55");
+    assert.equal(await page.inputValue("#control-scale-max"), name === "gradient-ribbons" ? "135" : "145");
   }
 });
 

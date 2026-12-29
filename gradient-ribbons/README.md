@@ -2,7 +2,7 @@
 
 **[Open Gradient Ribbons in the gallery](https://forbish.github.io/dynamic-backgrounds/#gradient-ribbons)**
 
-[Try six aurora ribbons](https://forbish.github.io/dynamic-backgrounds/#gradient-ribbons?palette=aurora&count=6&entry=-20&exit=30&thickness=65-125). Each ribbon exits at the mirrored height. If it starts 20% down the left edge, it finishes 80% down the right.
+[Try a preset](https://forbish.github.io/dynamic-backgrounds/#gradient-ribbons?palette=aurora&count=6&entry=-20&exit=30&thickness=65-125) with six ribbons in aurora colours. Each ribbon exits at the mirrored height. If it starts 20% down the left edge, it finishes 80% down the right.
 
 **Reload** picks new starting heights. Choose **Keep starting arrangement** when exporting to include the `seed`.
 
