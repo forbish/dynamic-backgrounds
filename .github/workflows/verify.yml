@@ -25,6 +25,7 @@ jobs:
     timeout-minutes: 10
     outputs:
       tags: ${{ steps.bundle.outputs.tags }}
+      ordinary: ${{ steps.plan.outputs.ordinary }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -32,17 +33,34 @@ jobs:
           persist-credentials: false
       - name: Plan component releases from the protected base
         id: plan
-        if: github.event_name == 'pull_request' || github.event_name == 'merge_group' || (github.event_name == 'push' && vars.AUTO_RELEASES_ENABLED == 'true')
         shell: bash
         env:
+          AUTO_RELEASES: ${{ vars.AUTO_RELEASES_ENABLED }}
           BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
         run: |
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          for script in component-releases.py release-changelog.py; do
-            git show "$BASE:.github/scripts/$script" > "$RUNNER_TEMP/$script"
-          done
-          tags=$(python3 -I "$RUNNER_TEMP/component-releases.py" "$BASE" "$GITHUB_SHA")
-          echo "tags=$tags" >> "$GITHUB_OUTPUT"
+          policy=$(git rev-parse --verify "$GITHUB_SHA:.github/release-components.json")
+          if [[ "$policy" != 5420dceccad530ee374964b5056c404409aa5fd6 ]]; then
+            # Only the reviewed transition from the authorisation commit can register Ribbons.
+            test "$GITHUB_EVENT_NAME" != workflow_dispatch
+            [[ "$BASE" =~ ^[0-9a-f]{40}$ ]]
+            git merge-base --is-ancestor "$BASE" "$GITHUB_SHA"
+            test "$(git rev-parse "$BASE^")" = 3f95a67402c80c8421fb4b46166720ef34f08cab
+            git show "$BASE:.github/gradient-ribbons.registration" > "$RUNNER_TEMP/approved"
+            test -s "$RUNNER_TEMP/approved"
+            git diff-tree -r --no-commit-id --raw --no-renames --no-abbrev "$BASE" "$GITHUB_SHA" > "$RUNNER_TEMP/actual"
+            cmp "$RUNNER_TEMP/approved" "$RUNNER_TEMP/actual"
+            echo 'tags=[]' >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [[ "$GITHUB_EVENT_NAME" != workflow_dispatch && ( "$GITHUB_EVENT_NAME" != push || "$AUTO_RELEASES" == true ) ]]; then
+            for script in component-releases.py release-changelog.py; do
+              git show "$BASE:.github/scripts/$script" > "$RUNNER_TEMP/$script"
+            done
+            tags=$(python3 -I "$RUNNER_TEMP/component-releases.py" "$BASE" "$GITHUB_SHA")
+            echo "tags=$tags" >> "$GITHUB_OUTPUT"
+          fi
+          echo 'ordinary=true' >> "$GITHUB_OUTPUT"
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 26
@@ -54,7 +72,7 @@ jobs:
           npm test
       - name: Check versioned changelogs and bundle eligible releases
         id: bundle
-        if: github.event_name != 'push' || vars.AUTO_RELEASES_ENABLED == 'true'
+        if: steps.plan.outputs.ordinary == 'true' && (github.event_name != 'push' || vars.AUTO_RELEASES_ENABLED == 'true')
         shell: bash
         env:
           SELECTED: ${{ steps.plan.outputs.tags }}
@@ -82,7 +100,8 @@ jobs:
   release:
     needs: verify
     if: >-
-      needs.verify.outputs.tags != '' && github.ref == 'refs/heads/main' && github.ref_protected &&
+      needs.verify.outputs.ordinary == 'true' && needs.verify.outputs.tags != '' &&
+      github.ref == 'refs/heads/main' && github.ref_protected &&
       (github.event_name == 'workflow_dispatch' ||
        (github.event_name == 'push' && vars.AUTO_RELEASES_ENABLED == 'true'))
     strategy:
@@ -159,6 +178,7 @@ jobs:
       catalog: ${{ steps.catalog.outputs.digest }}
     if: >-
       always() && !cancelled() && needs.verify.result == 'success' &&
+      needs.verify.outputs.ordinary == 'true' &&
       (needs.release.result == 'success' || needs.verify.outputs.tags == '') &&
       vars.PAGES_ENABLED == 'true' && github.ref_protected && github.ref == 'refs/heads/main' &&
       (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
