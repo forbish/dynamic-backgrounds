@@ -19,6 +19,6 @@ jobs:
         with:
           persist-credentials: false
       - name: Verify the pinned release helpers
-        uses: forbish/contractor@60e022afae2782adb12320900b3b739a45587ef5 # v1.0.24
+        uses: forbish/contractor@2aec6f267a78b7cdf07e3b7a9d0080bd7cdb811e # v1.0.25
         with:
           operation: check
