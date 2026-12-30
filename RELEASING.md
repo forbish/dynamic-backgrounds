@@ -20,7 +20,9 @@ Use patch for fixes, minor for features and major for breaking changes. Docs, te
 
 Pages hosts only the current gallery. Staging requires every release from this run to appear in the stable catalog. For each published background, the gallery, tagged files and jsDelivr responses must match byte for byte. Staging also checks MIME types. Unpublished backgrounds use relative paths.
 
-If CDN propagation delays staging, rerun the failed jobs after the assets are available. The previous site stays live.
+If CDN propagation delays staging, the previous site stays live. Rerun the failed jobs once the assets are available.
+
+After deployment, CI checks the public gallery, renderer frames, download sources and pinned jsDelivr URLs against the staged bytes and MIME types. It retries briefly while caches update. A failure here flags a site that may already be live. Check the reported URL before retrying. This check cannot roll back Pages or change a release.
 
 **Retry** the original run at the same commit. In **Verify and deliver**, choose a component to retry it on current `main`, or **pages** to redeploy. Existing tags must match the tested commit.
 
