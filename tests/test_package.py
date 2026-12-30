@@ -106,7 +106,7 @@ class DistributionTests(unittest.TestCase):
                 (package.ROOT / "shape-field/shape-field.css").read_bytes(),
             ],
         ) as git, patch.object(package, "check_cdn") as check:
-            package.site(self.site, published=catalog)
+            pins = package.site(self.site, published=catalog)
         self.assertEqual(self.site_files(), set(package.RUNTIME["preview"]))
         index = (self.site / "index.html").read_text(encoding="utf-8")
         self.assertEqual(index.count("data-release="), 1)
@@ -122,6 +122,39 @@ class DistributionTests(unittest.TestCase):
             git.call_args_list[0].args[0][-1],
             f"refs/tags/shape-field/v{version}^{{commit}}",
         )
+        checks = package.delivery_checks(self.site, pins)
+        self.assertEqual(
+            {url for url in checks if url.startswith(package.CDN_PREFIX)},
+            {call.args[0] for call in check.call_args_list},
+        )
+        self.assertEqual(
+            checks[package.PAGES][1],
+            hashlib.sha256((self.site / "index.html").read_bytes()).hexdigest(),
+        )
+        for path in ("shape-field/shape-field.js", "shape-field/shape-field.css"):
+            self.assertEqual(checks[base + path], checks[package.PAGES + path])
+
+    def test_pages_checks_cover_the_gallery_frames_and_offline_export_sources(self):
+        pins = package.site(self.site)
+        checks = package.delivery_checks(self.site, pins)
+        mime = {
+            ".html": "text/html",
+            ".css": "text/css",
+            ".js": "text/javascript",
+            ".png": "image/png",
+        }
+        for path in package.RUNTIME["preview"]:
+            data = (self.site / path).read_bytes()
+            digest = hashlib.sha256(data).hexdigest()
+            relative = path if path != "index.html" else ""
+            if relative.endswith("/index.html"):
+                relative += "?preview"
+            url = package.PAGES + relative
+            self.assertEqual(checks[url][:2], (len(data), digest))
+            self.assertIn(mime[Path(path).suffix], checks[url][2])
+            if path.endswith((".js", ".css")):
+                self.assertEqual(checks[f"{url}?v={digest[:12]}"], checks[url])
+        self.assertTrue(all(url.startswith(package.PAGES) for url in checks))
 
     def test_missing_new_release_blocks_staging(self):
         catalog = self.root / "releases"
@@ -143,6 +176,8 @@ class DistributionTests(unittest.TestCase):
         with patch.object(package.cdn_opener, "open") as fetch:
             with self.assertRaisesRegex(ValueError, "Unexpected CDN origin"):
                 package.check_cdn("https://example.invalid/file.js", b"source")
+            with self.assertRaisesRegex(ValueError, "renderer"):
+                package.check_cdn(package.CDN_PREFIX + "a" * 40 + "/file.html", b"page")
             fetch.assert_not_called()
 
     def test_cdn_refuses_redirects(self):
