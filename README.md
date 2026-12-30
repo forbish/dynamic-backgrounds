@@ -24,7 +24,7 @@ A collection of parametric WebGL website backgrounds built with pure CSS and van
 - Diamonds show live values. A dot marks a changed setting. Double-click a slider to reset it.
 - **Reload** generates a new arrangement with the same settings.
 - **Export → Copy link** shares your settings. Tick **Keep starting arrangement** to repeat the starting layout.
-- Animations aim for 60 fps, ease back to 30 or 24 under load and pause in hidden tabs. This works in exports too.
+- Animations start at 60 fps, adapt from 24 to 240 fps and pause in hidden tabs. Exports do the same.
 - Embeds follow your app’s theme, then the system. Set `data-theme="light"` or `"dark"` on `<html>` or `<body>` to choose a theme.
 
 </details>

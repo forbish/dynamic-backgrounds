@@ -52,7 +52,7 @@ const presets = {
   kaleidoscope: {
     key: "folds",
     value: 6,
-    uniform: "t",
+    uniform: "clock",
     query: "blur=2.5&hue=5-250&saturation=65-125&speed=75&scale=80-160",
     config: { blur: 2.5, hue: [5, 250], saturation: [65, 125], speed: [75, 75], scale: [80, 160] },
   },
