@@ -27,7 +27,7 @@
 
 Speed, scale and thickness can drift between two values. Set drift rate to zero for fixed values. Tilt bends the ends without moving them.
 
-The animation targets 60 fps and steps down to 30 or 24 under load. Hidden tabs stop drawing. Reduced motion or `"paused":true` holds a still frame. Without WebGL you get a static gradient.
+The animation starts at 60 fps, can reach 120 or 240 on fast displays and steps down to 30 or 24 under load. Hidden tabs stop drawing. Reduced motion or `"paused":true` holds a still frame. Without WebGL you get a static gradient.
 
 ## Embed
 

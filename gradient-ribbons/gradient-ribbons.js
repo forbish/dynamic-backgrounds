@@ -279,11 +279,52 @@ SOFTWARE.
       samples = 0,
       healthy = 0;
 
+    // A resume or resize can move us to a different display.
+    fps = Math.min(fps, 60);
+    const density = devicePixelRatio;
+    let since = lastTick,
+      callbacks = 0,
+      steady = 0,
+      required = 2,
+      misses = 0,
+      slowSince = 0;
+
+    function backOff(limit) {
+      fps = limit;
+      required = 8;
+      steady = misses = 0;
+    }
+
+    function measureRefresh(now) {
+      if (fps > 60 && now - lastTick > 11) {
+        if (++misses === 1) slowSince = lastTick;
+        if (misses >= 3 && now - slowSince >= 100) backOff(60);
+      } else misses = 0;
+
+      callbacks++;
+      if (now - since < 1000) return;
+      const rate = (1000 * callbacks) / (now - since);
+      since = now;
+      callbacks = 0;
+      if (fps < 60 || quality) return;
+
+      // Require headroom to enter 240, tolerate some jitter once there.
+      const limit = rate >= (fps === 240 ? 200 : 220) ? 240 : rate >= 115 ? 120 : 60;
+      if (fps > limit) backOff(limit);
+      else if (fps === limit) steady = 0;
+      else if (++steady >= required) {
+        fps *= 2;
+        steady = 0;
+      }
+    }
+
     function tick(now) {
       frame = requestAnimationFrame(tick);
       if (now <= lastTick) return;
 
       // Measure the browser before skipping draws so a capped renderer can recover.
+      if (now - since >= 1000 && density !== devicePixelRatio) return refresh();
+      measureRefresh(now);
       windowMs += Math.min(150, now - lastTick);
       lastTick = now;
       samples++;
@@ -291,14 +332,14 @@ SOFTWARE.
         const average = windowMs / samples;
         windowMs = samples = 0;
         if (average > 36) fps = 24;
-        else if (average > 21 && fps === 60) fps = 30;
+        else if (average > 21 && fps >= 60) fps = 30;
         if (average > 48 && quality < 2) {
           quality++;
           return refresh();
         }
         // Restore detail first, then one rate at a time after six healthy windows.
         const recoverBelow = quality ? 43 : fps === 24 ? 34.5 : 18.5;
-        healthy = average < recoverBelow ? healthy + 1 : 0;
+        healthy = fps < 60 && average < recoverBelow ? healthy + 1 : 0;
         if (healthy === 6) {
           healthy = 0;
           if (quality) {
@@ -313,7 +354,7 @@ SOFTWARE.
       const ms = now - lastDraw;
       const budget = ms + carry;
       if (budget < interval - 0.25) return;
-      carry = Math.max(0, Math.min(interval - 0.5, budget - interval));
+      carry = Math.min(interval - 0.5, budget - interval);
       lastDraw = now;
       render(Math.min(100, ms) / 1000);
     }
@@ -421,7 +462,7 @@ SOFTWARE.
   addEventListener("resize", refresh);
   document.addEventListener("visibilitychange", refresh);
   reduced.addEventListener("change", refresh);
-  // Each renderer also runs standalone. A pinned embed needs no observers.
+  // Each renderer also runs standalone. A pinned theme needs no theme observer.
   function followTheme() {
     if (["light", "dark"].includes(host.dataset.theme)) return;
     const dark = matchMedia("(prefers-color-scheme: dark)");
@@ -449,7 +490,28 @@ SOFTWARE.
     for (const el of parents)
       observer.observe(el, { attributeFilter: ["data-theme", "data-bs-theme", "class", "style"] });
     dark.addEventListener("change", syncTheme);
+    return () => {
+      observer.disconnect();
+      dark.removeEventListener("change", syncTheme);
+    };
   }
-  followTheme();
+  const stopTheme = followTheme();
+  if (!inGallery) {
+    // Watch only the mount path. Moving a connected host keeps its animation.
+    const mount = new MutationObserver((changes) => {
+      if (!changes.some((change) => change.removedNodes.length)) return;
+      mount.disconnect();
+      if (host.isConnected) return watchParents();
+      cancelAnimationFrame(frame);
+      removeEventListener("resize", refresh);
+      document.removeEventListener("visibilitychange", refresh);
+      reduced.removeEventListener("change", refresh);
+      stopTheme?.();
+    });
+    function watchParents() {
+      for (let node = host.parentNode; node; node = node.parentNode) mount.observe(node, { childList: true });
+    }
+    watchParents();
+  }
   start();
 })();
