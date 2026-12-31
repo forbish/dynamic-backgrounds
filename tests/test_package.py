@@ -41,6 +41,11 @@ class DistributionTests(unittest.TestCase):
                         doc,
                     )
 
+    def test_gallery_signature_matches_its_release(self):
+        version, _ = package.metadata("preview")
+        page = (package.ROOT / "index.html").read_text(encoding="utf8")
+        self.assertIn(f"<span>- v{version}</span>", page)
+
     def test_gallery_uses_one_intact_preset(self):
         css = (package.ROOT / "preview.css").read_bytes()
         header, bundle = css.split(b"@layer glasskit-preset {\n")
