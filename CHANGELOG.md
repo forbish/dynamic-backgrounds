@@ -4,6 +4,10 @@ This file tracks the gallery (`preview`). Each background has its own changelog.
 
 ## [Unreleased]
 
+## [1.2.1] - 2026-12-31
+
+- Use GlassKitPreset 0.2.0 for the gallery tint and nested glass highlights.
+
 ## [1.2.0] - 2026-12-31
 
 - Apply GlassKitPreset 0.1.0 to the gallery toolbar, settings and dialogs.

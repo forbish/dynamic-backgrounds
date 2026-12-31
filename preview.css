@@ -1,7 +1,7 @@
-/* @forbish/glasskit-preset 0.1.0
-   https://github.com/forbish/GlassKitPreset/releases/download/v0.1.0/forbish-glasskit-preset-0.1.0.tgz
-   Archive SHA-256: 3456447d7ba2d3c4a5cc83ed3624e015744bd7fb965edcfa5dcefd4957e06110
-   package/dist/glasskit-preset.css SHA-256: 854d15a5d44ccf58db633241b3b4db90d6e185e4ac889d32a0930a53b2927224
+/* @forbish/glasskit-preset 0.2.0
+   https://github.com/forbish/GlassKitPreset/releases/download/v0.2.0/forbish-glasskit-preset-0.2.0.tgz
+   Archive SHA-256: f2f9d65c365be7344f21fc26328dd7d04941807d36db8f8b70b5798c35d89174
+   package/dist/glasskit-preset.css SHA-256: 9e84d98fb1af2240b7e5435e9f395f64ab5a7e990b42fdca5529138d7e099546
    Keep the licensed upstream build byte-identical inside its own cascade layer. */
 /* prettier-ignore */
 @layer glasskit-preset {
@@ -9163,6 +9163,7 @@ SOFTWARE.
       brightness(calc(var(--glasskit-preset-base-brightness) * 1.2)) saturate(150%);
     -webkit-backdrop-filter: var(--gl-solid-backdrop, var(--glasskit-preset-filter));
     backdrop-filter: var(--gl-solid-backdrop, var(--glasskit-preset-filter));
+    background-color: var(--glasskit-preset-tint, transparent);
   }
 
   /* The stock dark nested filter uses opacity(0) and has no brightness term. */
@@ -9171,6 +9172,10 @@ SOFTWARE.
     --glasskit-preset-contrast: 1;
     --gl-in-glass-white: 100%;
     --gl-in-glass-shade: transparent;
+  }
+
+  :where([data-glasskit-preset]) .glass-card .glass-card--glow:where(:not([data-surface="solid"], [data-surface="solid"] *)) {
+    --gl-in-glass-white: 50%;
   }
 
   :where([data-glasskit-preset]) .glass-card--glow:where([data-density="compact"], [data-density="compact"] *) {
@@ -9331,9 +9336,6 @@ svg {
 }
 @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) and
   (color: color-mix(in srgb, white, transparent)) {
-  .glass-card--glow {
-    background-color: var(--glasskit-preset-tint);
-  }
   #panel {
     --picker-surface:
       linear-gradient(var(--readability) 0 0),
@@ -9356,9 +9358,6 @@ svg {
   }
 }
 @media (prefers-reduced-transparency: reduce), (forced-colors: active) {
-  .glass-card--glow {
-    background-color: var(--solid);
-  }
   #panel {
     --picker-surface: var(--solid);
     --picker-frost: none;
