@@ -4,7 +4,9 @@
     "paths": [
       "shape-field/index.html",
       "shape-field/shape-field.js",
-      "shape-field/shape-field.css"
+      "shape-field/shape-field.css",
+      "background.js",
+      "blur.css"
     ]
   },
   "shape-canvas": {
@@ -12,7 +14,9 @@
     "paths": [
       "shape-canvas/index.html",
       "shape-canvas/shape-canvas.js",
-      "shape-canvas/shape-canvas.css"
+      "shape-canvas/shape-canvas.css",
+      "background.js",
+      "blur.css"
     ]
   },
   "shape-bokeh": {
@@ -20,19 +24,25 @@
     "paths": [
       "shape-bokeh/index.html",
       "shape-bokeh/shape-bokeh.js",
-      "shape-bokeh/shape-bokeh.css"
+      "shape-bokeh/shape-bokeh.css",
+      "background.js",
+      "blur.css"
     ]
   },
   "kaleidoscope": {
     "changelog": "kaleidoscope/CHANGELOG.md",
     "paths": [
       "kaleidoscope/index.html",
-      "kaleidoscope/kaleidoscope.js"
+      "kaleidoscope/kaleidoscope.js",
+      "background.js",
+      "blur.css"
     ]
   },
   "preview": {
     "changelog": "CHANGELOG.md",
     "paths": [
+      "background.js",
+      "blur.css",
       "index.html",
       "preview.js",
       "preview.css",
@@ -44,7 +54,9 @@
     "paths": [
       "gradient-ribbons/index.html",
       "gradient-ribbons/gradient-ribbons.js",
-      "gradient-ribbons/gradient-ribbons.css"
+      "gradient-ribbons/gradient-ribbons.css",
+      "background.js",
+      "blur.css"
     ]
   },
   "canyon-flow": {
@@ -52,7 +64,9 @@
     "paths": [
       "canyon-flow/index.html",
       "canyon-flow/canyon-flow.js",
-      "canyon-flow/canyon-flow.css"
+      "canyon-flow/canyon-flow.css",
+      "background.js",
+      "blur.css"
     ]
   }
 }
