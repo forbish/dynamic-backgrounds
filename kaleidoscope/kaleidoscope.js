@@ -151,7 +151,7 @@ SOFTWARE.
   const fragment = `
     precision highp float;
     uniform vec2 r;
-    uniform float t;
+    uniform vec2 clock;
     uniform vec4 pattern; // zoom, fold count, layers, hue offset
     uniform vec4 tintA, tintB;
     uniform vec3 stops[5];
@@ -177,6 +177,7 @@ SOFTWARE.
         uv = abs(uv*rot);
       }
       float d = 0.0;
+      float t = clock.x;
       float x = uv.y*4. + sin(uv.x*8.+t);
       float y = uv.x*12. + sin(uv.y*16.+t);
       for (int i=0; i<20; i++) {
@@ -190,14 +191,15 @@ SOFTWARE.
       vec3 result = paper * tone.z;
       float ink = max(0., d * tone.y);
       if (ink > 0.) {
-        float hue = atan(uv.y, uv.x)*0.159 + uv.x*3. + uv.y*2. - t*0.5;
+        float base = atan(uv.y, uv.x)*0.159 + uv.x*3. + uv.y*2.;
+        float hue = base - clock.y;
         vec3 colour;
         if (tintA.w > .5) {
           float phase = .5 + .5 * cos(6.2831853 * (hue + pattern.w));
           colour = paletteAt(phase);
           colour = mix(vec3(dot(colour, vec3(.299,.587,.114))), colour, 2. * tone.x);
         } else {
-          float shimmer = sin(hue * 12.) * 0.5 + 0.5;
+          float shimmer = sin((base - t*0.5) * 12.) * 0.5 + 0.5;
           colour = hsv(hue + pattern.w, tone.x * shimmer, 1.);
         }
         vec3 day = paper - (1. - .75 * colour) * min(1., ink);
@@ -228,7 +230,7 @@ SOFTWARE.
     gl.enableVertexAttribArray(p);
     gl.vertexAttribPointer(p, 2, gl.FLOAT, false, 0, 0);
     const resolution = gl.getUniformLocation(program, "r");
-    const clock = gl.getUniformLocation(program, "t");
+    const clock = gl.getUniformLocation(program, "clock");
     const pattern = gl.getUniformLocation(program, "pattern");
     const stops = gl.getUniformLocation(program, "stops[0]");
     const tintA = gl.getUniformLocation(program, "tintA");
@@ -256,7 +258,8 @@ SOFTWARE.
       if (update || varyTone) {
         gl.uniform3f(tone, saturation(dt) / 200, settings.brightness / 100, Number(light));
       }
-      gl.uniform1f(clock, time);
+      // Keep sub-frame precision in the shader after hours of continuous motion.
+      gl.uniform2f(clock, time % (2 * Math.PI), (time * 0.5) % 1);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     };
   }
@@ -271,11 +274,52 @@ SOFTWARE.
       samples = 0,
       healthy = 0;
 
+    // A resume or resize can move us to a different display.
+    fps = Math.min(fps, 60);
+    const density = devicePixelRatio;
+    let since = lastTick,
+      callbacks = 0,
+      steady = 0,
+      required = 2,
+      misses = 0,
+      slowSince = 0;
+
+    function backOff(limit) {
+      fps = limit;
+      required = 8;
+      steady = misses = 0;
+    }
+
+    function measureRefresh(now) {
+      if (fps > 60 && now - lastTick > 11) {
+        if (++misses === 1) slowSince = lastTick;
+        if (misses >= 3 && now - slowSince >= 100) backOff(60);
+      } else misses = 0;
+
+      callbacks++;
+      if (now - since < 1000) return;
+      const rate = (1000 * callbacks) / (now - since);
+      since = now;
+      callbacks = 0;
+      if (fps < 60 || quality) return;
+
+      // Require headroom to enter 240, tolerate some jitter once there.
+      const limit = rate >= (fps === 240 ? 200 : 220) ? 240 : rate >= 115 ? 120 : 60;
+      if (fps > limit) backOff(limit);
+      else if (fps === limit) steady = 0;
+      else if (++steady >= required) {
+        fps *= 2;
+        steady = 0;
+      }
+    }
+
     function tick(now) {
       frame = requestAnimationFrame(tick);
       if (now <= lastTick) return;
 
       // Measure the browser before skipping draws so a capped renderer can recover.
+      if (now - since >= 1000 && density !== devicePixelRatio) return refresh();
+      measureRefresh(now);
       windowMs += Math.min(150, now - lastTick);
       lastTick = now;
       samples++;
@@ -283,14 +327,14 @@ SOFTWARE.
         const average = windowMs / samples;
         windowMs = samples = 0;
         if (average > 36) fps = 24;
-        else if (average > 21 && fps === 60) fps = 30;
+        else if (average > 21 && fps >= 60) fps = 30;
         if (average > 48 && quality < 2) {
           quality++;
           return refresh();
         }
         // Restore detail first, then one rate at a time after six healthy windows.
         const recoverBelow = quality ? 43 : fps === 24 ? 34.5 : 18.5;
-        healthy = average < recoverBelow ? healthy + 1 : 0;
+        healthy = fps < 60 && average < recoverBelow ? healthy + 1 : 0;
         if (healthy === 6) {
           healthy = 0;
           if (quality) {
@@ -305,7 +349,7 @@ SOFTWARE.
       const ms = now - lastDraw;
       const budget = ms + carry;
       if (budget < interval - 0.25) return;
-      carry = Math.max(0, Math.min(interval - 0.5, budget - interval));
+      carry = Math.min(interval - 0.5, budget - interval);
       lastDraw = now;
       render(Math.min(100, ms) / 1000);
     }
@@ -431,7 +475,7 @@ SOFTWARE.
   addEventListener("resize", refresh);
   document.addEventListener("visibilitychange", refresh);
   reduced.addEventListener("change", refresh);
-  // Each renderer also runs standalone. A pinned embed needs no observers.
+  // Each renderer also runs standalone. A pinned theme needs no theme observer.
   function followTheme() {
     if (["light", "dark"].includes(host.dataset.theme)) return;
     const dark = matchMedia("(prefers-color-scheme: dark)");
@@ -459,7 +503,28 @@ SOFTWARE.
     for (const el of parents)
       observer.observe(el, { attributeFilter: ["data-theme", "data-bs-theme", "class", "style"] });
     dark.addEventListener("change", syncTheme);
+    return () => {
+      observer.disconnect();
+      dark.removeEventListener("change", syncTheme);
+    };
   }
-  followTheme();
+  const stopTheme = followTheme();
+  if (!inGallery) {
+    // Watch only the mount path. Moving a connected host keeps its animation.
+    const mount = new MutationObserver((changes) => {
+      if (!changes.some((change) => change.removedNodes.length)) return;
+      mount.disconnect();
+      if (host.isConnected) return watchParents();
+      cancelAnimationFrame(frame);
+      removeEventListener("resize", refresh);
+      document.removeEventListener("visibilitychange", refresh);
+      reduced.removeEventListener("change", refresh);
+      stopTheme?.();
+    });
+    function watchParents() {
+      for (let node = host.parentNode; node; node = node.parentNode) mount.observe(node, { childList: true });
+    }
+    watchParents();
+  }
   start();
 })();

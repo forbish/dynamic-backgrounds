@@ -29,10 +29,15 @@ Browser tests stage the gallery in a temporary folder and simulate CDN pins loca
 
 Keep `startAnimation` in sync across the standalone scripts. Exports run the same loop without the gallery.
 
+- Start at 60 fps. Measure what the browser delivers in the existing animation loop. A display can support a higher rate than the browser offers.
+- Step up after two consecutive one-second windows at 115 callbacks/s for 120 fps or 220 for 240. Below 200 callbacks/s leave 240. Below 115 return to 60. After a drop, require eight qualifying windows to step up.
+- Return to 60 early if at least three consecutive gaps over 11 ms span 100 ms or more. Shape Canvas interpolates between surface solves above 60 fps.
+- Check pixel density once per second while animating. Recalculate canvas dimensions when it changes and remeasure cadence on resume or resize.
 - Measure browser frame intervals **before** skipping draws. Over roughly two seconds, an average above 21 ms caps drawing at 30 fps, above 36 ms at 24 fps. Count at most 150 ms per stall.
 - Above 48 ms, reduce each canvas dimension to 85%, then 70% of its usual limit. Never change the visitor’s settings.
 - Restore one step after six healthy windows. Restore detail first (below 43 ms), then 30 fps (below 34.5 ms) and 60 fps (below 18.5 ms).
 - Stop the loop for hidden tabs, reduced motion and paused or static scenes. Restart the clock on resume.
+- Removing a standalone host ends its animation and disconnects page listeners. A synchronous move keeps it alive. For a later remount, initialise a fresh host and script.
 
 The browser tests simulate callback timing. When changing shaders, compare GPU draw time and seeded frames on the same hardware at the same resolution and rate.
 
