@@ -1,6 +1,6 @@
 # Triage labels
 
-Use each role name as the GitHub label.
+Use each role name as the GitHub label. Use one state at a time. Replace it when the next action changes. Keep topic labels separate. A state grants no permissions.
 
 | Label             | Meaning                             |
 | ----------------- | ----------------------------------- |

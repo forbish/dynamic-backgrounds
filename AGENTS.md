@@ -1,19 +1,20 @@
-# Agent skills
+# Working on Dynamic Backgrounds
 
-## Issue tracker
+For initial setup, select `mattpocock-skills:setup-matt-pocock-skills` once. For ongoing work, follow the guides below.
 
-Track issues and specifications in GitHub Issues.
-See `docs/agents/issue-tracker.md`.
+## Agent skills
 
-## Triage labels
+### Issue tracker
 
-Use the standard Matt Pocock triage labels.
-See `docs/agents/triage-labels.md`.
+Track issues and specifications in [GitHub Issues](docs/agents/issue-tracker.md). Keep external PR intake off.
 
-## Domain docs
+### Triage labels
 
-All backgrounds and the configurator share one domain.
-See `docs/agents/domain.md`.
+Use one of the [five triage states](docs/agents/triage-labels.md).
+
+### Domain docs
+
+All backgrounds and the configurator share one domain. Follow the [domain guidance](docs/agents/domain.md).
 
 ## Delivery
 
