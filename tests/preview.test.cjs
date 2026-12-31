@@ -23,6 +23,8 @@ test("file bookmarks survive switching, Back and CSS fallback", async (t) => {
   await page.waitForSelector("#control-count");
   assert.equal(await page.isChecked("#curved"), true);
   assert.equal(await page.isVisible("#control-overlap"), false);
+  assert.ok(await page.isHidden("#control-backgroundLight"));
+  assert.ok(await page.isVisible("#blur"));
   await page.selectOption("#wallpaper", "shape-field");
   await page.waitForSelector("#control-motion", { state: "attached" });
   await page.click("#export");
@@ -75,8 +77,9 @@ test("empty shape bookmarks restore defaults while preserving zero and fixed bou
 
 test("a reduced-motion user can clear a bookmarked pause without losing other overrides", async (t) => {
   const page = await gallery(t, "shape-field?paused=1&count=0");
-  await page.click("#pause");
+  await page.press("#pause", "Enter");
   assert.equal(await page.isVisible("#pause"), false);
+  assert.ok(await page.locator("#wallpaper:focus").count());
   assert.equal(new URL(page.url()).hash, "#shape-field?count=0");
   await page.click("#export");
   assert.ok((await page.inputValue("#snippet")).includes(`data-config='{"count":0}'`));
@@ -137,12 +140,88 @@ test("gallery starts open and the settings button hides and restores controls", 
   assert.ok(await page.isVisible("#control-hue-max"));
 });
 
+test("GlassKitPreset scales the panel and nested picker and respects transparency preferences", async (t) => {
+  const page = await gallery(t, "gradient-ribbons?theme=light");
+  const filters = () =>
+    page.evaluate(() => {
+      const cards = [...document.querySelectorAll(".glass-card--glow")].map(
+        (el) => getComputedStyle(el).backdropFilter
+      );
+      const picker = getComputedStyle(
+        document.querySelector("#wallpaper"),
+        "::picker(select)"
+      ).backdropFilter;
+      return { cards, picker };
+    });
+  for (const [width, blur] of [
+    [800, 10],
+    [390, 5],
+  ]) {
+    await page.setViewportSize({ width, height: 844 });
+    const { cards, picker } = await filters();
+    assert.equal(cards.length, 5);
+    const tint = () => page.locator("#panel").evaluate((p) => getComputedStyle(p).backgroundColor);
+    assert.equal(await tint(), "rgba(250, 247, 255, 0.17)");
+    for (const filter of cards) {
+      assert.ok(filter.startsWith(`blur(${blur}px)`));
+      assert.ok(filter.includes("brightness(1.2) saturate(1.5)"));
+    }
+    assert.ok(picker.startsWith(`blur(${blur / 2}px)`));
+    await page.click("#theme");
+    const dark = await page.locator("#panel").evaluate((panel) => {
+      const style = getComputedStyle(panel);
+      return [style.backgroundImage, style.backdropFilter];
+    });
+    assert.match(dark[0], /^linear-gradient\(rgba\(0, 0, 0, 0\.6\)/);
+    assert.ok(dark[1].includes("brightness(0.804)"));
+    assert.equal(await tint(), "rgba(24, 17, 43, 0.18)");
+    await page.click("#theme");
+  }
+  const session = await page.context().newCDPSession(page);
+  await session.send("Emulation.setEmulatedMedia", {
+    features: [{ name: "prefers-reduced-transparency", value: "reduce" }],
+  });
+  for (const theme of ["light", "dark"]) {
+    if (theme === "dark") await page.click("#theme");
+    const { cards, picker } = await filters();
+    for (const filter of [...cards, picker]) assert.equal(filter, "none");
+    assert.match(await page.locator("#panel").evaluate((p) => getComputedStyle(p).backgroundColor), /^rgb\(/);
+  }
+});
+
+test("forced colours preserve slider tracks, the ray pad and exact swatch colours", async (t) => {
+  const page = await gallery(t, "shape-bokeh?palette=custom&low=%23ff0099&starburst=70", {
+    forcedColors: "active",
+  });
+  const style = (selector, key) =>
+    page
+      .locator(selector)
+      .first()
+      .evaluate((el, k) => getComputedStyle(el)[k], key);
+  assert.equal(await style("#panel", "backdropFilter"), "none");
+  for (const selector of [".track", "#control-starburst", "#control-origin"]) {
+    assert.notEqual(await style(selector, "backgroundImage"), "none");
+  }
+  assert.equal(await style('[data-key="low"] button', "backgroundColor"), "rgb(255, 0, 153)");
+});
+
+test("a held key previews each step and saves the final value when released", async (t) => {
+  const page = await gallery(t, "shape-bokeh?starburst=10&count=1");
+  await page.focus("#control-starburst");
+  await page.keyboard.down("ArrowRight");
+  await page.keyboard.down("ArrowRight");
+  assert.equal(await page.inputValue("#control-starburst"), "12");
+  assert.match(await page.evaluate(() => location.hash), /starburst=11\b/);
+  await page.keyboard.up("ArrowRight");
+  assert.match(await page.evaluate(() => location.hash), /starburst=12\b/);
+});
+
 test("Kaleidoscope caps older blur bookmarks and retains quarter pixels", async (t) => {
   const page = await gallery(t, "kaleidoscope?theme=light&folds=14&layers=20&blur=24");
-  assert.equal(await page.inputValue("#control-blur"), "3");
-  await page.fill("#control-blur", "1.25");
+  assert.equal(await page.inputValue("#blur-radius"), "3");
+  await page.fill("#blur-radius", "1.25");
   await page.reload();
-  assert.equal(await page.inputValue("#control-blur"), "1.25");
+  assert.equal(await page.inputValue("#blur-radius"), "1.25");
 });
 
 test("zero drift flattens bounds without changing the ray pad and restores the previous ranges", async (t) => {
@@ -187,8 +266,10 @@ test("fixed sliders retain their bounds across picker cancellation and backgroun
   const page = await gallery(t, "shape-bokeh?palette=custom&scale=55-145");
   await page.fill("#control-drift", "0");
   await page.fill("#control-scale", "125");
-  await page.click(".swatch button");
-  await page.click("#colour-cancel");
+  const pick = page.locator(".swatch button").first();
+  await pick.press("Enter");
+  await page.keyboard.press("Escape");
+  assert.ok(await pick.evaluate((button) => button === document.activeElement));
   await page.selectOption("#wallpaper", "shape-field");
   await page.waitForSelector("#control-motion");
   await page.selectOption("#wallpaper", "shape-bokeh");

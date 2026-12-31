@@ -4,6 +4,12 @@ This file tracks the gallery (`preview`). Each background has its own changelog.
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-31
+
+- Apply GlassKitPreset 0.1.0 to the gallery toolbar, settings and dialogs.
+- Set light and dark base colours and an optional blur radius in the shared Background section. Older Kaleidoscope links keep their blur.
+- Include the shared runtime in embeds and saved HTML.
+
 ## [1.1.0]
 
 - Configure and export Gradient Ribbons with mirrored endpoints, adjustable twists and separate light and dark backgrounds.

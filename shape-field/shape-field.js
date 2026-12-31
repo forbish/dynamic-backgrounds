@@ -25,27 +25,8 @@ SOFTWARE.
   const root = document.querySelector(".shape-field");
   if (!root) return;
 
-  const query = new URLSearchParams(location.search);
-  const inGallery = parent !== window && query.has("preview");
-  let initialConfig;
-  if (root.dataset.config) {
-    try {
-      initialConfig = JSON.parse(root.dataset.config);
-    } catch (error) {
-      console.warn("Invalid Shape Field configuration.", error);
-    }
-  }
-  const startSeed = inGallery && query.has("seed") ? Number(query.get("seed")) : initialConfig?.seed;
-  const seeded = Number.isInteger(startSeed) && startSeed >= 0 && startSeed <= 0xffffffff;
-  let state = startSeed;
-  // Mulberry32 keeps a repeatable stream local to this standalone renderer.
-  function unitRandom() {
-    if (!seeded) return Math.random();
-    state = (state + 0x6d2b79f5) | 0;
-    let n = Math.imul(state ^ (state >>> 15), state | 1);
-    n ^= n + Math.imul(n ^ (n >>> 7), n | 61);
-    return ((n ^ (n >>> 14)) >>> 0) / 4294967296;
-  }
+  const scene = DynamicBackgrounds.create(root, refresh);
+  const { inGallery, initialConfig, unitRandom, seeded, animation, reduced, rgb } = scene;
 
   const canvas = document.createElement("canvas");
   const gl = canvas.getContext("webgl", {
@@ -88,6 +69,7 @@ SOFTWARE.
   const originalPreview = [209, 213, 221, 239, 234, 231, 244, 235, 227].map((n) => n / 255);
   const darkPreview = [23, 31, 43, 35, 39, 47, 53, 50, 53].map((n) => n / 255);
   const ranges = {
+    ...scene.fields,
     palette: {
       label: "Palette",
       options: palettes,
@@ -97,7 +79,6 @@ SOFTWARE.
     },
     low: { label: "Cool tint", type: "color", value: "#597bad", when: { palette: ["custom"] } },
     high: { label: "Warm tint", type: "color", value: "#ffac75", when: { palette: ["custom"] } },
-    contrast: { label: "Contrast", min: 0, max: 200, step: 5, value: 100, unit: "%" },
     speed: { label: "Speed", min: 10, max: 300, step: 5, value: [100, 100], unit: "%" },
     drift: { label: "Drift rate", min: 0, max: 500, step: 5, value: 100, unit: "%" },
     motion: { label: "Sheet motion", min: 0, max: 180, step: 5, value: 100, unit: "%" },
@@ -106,11 +87,6 @@ SOFTWARE.
     grain: { label: "Grain", min: 0, max: 200, step: 5, value: 100, unit: "%" },
     count: { label: "Impressions", min: 0, max: 10, step: 1, value: 5 },
   };
-  const rgb = (hex) =>
-    hex
-      .slice(1)
-      .match(/../g)
-      .map((pair) => parseInt(pair, 16) / 255);
   function paperTints() {
     const stops = ramps[settings.palette];
     return stops ? [stops.slice(0, 3), stops.slice(-3)] : [rgb(settings.low), rgb(settings.high)];
@@ -120,7 +96,6 @@ SOFTWARE.
   let paused = inGallery; // Wait for the gallery’s first configuration before advancing.
   let inspected = false;
 
-  const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   // Initial [progress, vertical position] pairs spread the moving relief
   // over the whole composition while the first set of paths gets underway.
   const starts = [
@@ -145,6 +120,7 @@ SOFTWARE.
   const fragment = `
     precision highp float;
     uniform vec4 tintA, tintB;
+    uniform vec4 backdrop;
     uniform vec4 screen;
     uniform vec4 motion[5];
     uniform vec4 placement[${count}];
@@ -238,6 +214,7 @@ SOFTWARE.
         pearl = mix(mist, bone, .5);
       }
 
+      if (backdrop.w > .5) pearl = backdrop.rgb * 255.;
       // A cool base with warm light reflected up the leading edge of the arc.
       float bowl = arc(uv, motion[0]);
       float bounce = exp(-abs(bowl) / 183.);
@@ -334,6 +311,7 @@ SOFTWARE.
       throw new Error(gl.getProgramInfoLog(program));
     }
     gl.useProgram(program);
+    const backdrop = gl.getUniformLocation(program, "backdrop");
 
     const buffer = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
@@ -355,6 +333,7 @@ SOFTWARE.
         gl.uniform4f(tintA, ...coolTint, Number(settings.palette !== "original"));
         gl.uniform4f(tintB, ...warmTint, settings.contrast / 100);
         gl.viewport(0, 0, w, h);
+        scene.paint(gl, backdrop, settings);
         gl.uniform4f(screen, w, h, Number(isDark()), settings.grain / 100);
       }
       if (refreshScreen || sheetMoves()) gl.uniform4fv(motion, pose);
@@ -446,7 +425,7 @@ SOFTWARE.
     root.style.setProperty("--cut", seamAngle + "rad");
     root.style.setProperty("--cap", between(42, 87) + "%");
     root.style.setProperty("--bowl", between(28, 76) + "%");
-    initialPassState = seeded ? state : undefined;
+    initialPassState = seeded ? scene.state : undefined;
   }
 
   const sheetMoves = () => settings.motion > 0 && settings.drift > 0;
@@ -469,7 +448,7 @@ SOFTWARE.
     // Before playback, the final count alone determines the seeded layout.
     if (dt) initialPassState = undefined;
     else if (initialPassState !== undefined && passes.length !== active) {
-      state = initialPassState;
+      scene.state = initialPassState;
       passes.length = 0;
       shapes.fill(0);
     }
@@ -509,103 +488,10 @@ SOFTWARE.
     }
   }
 
-  let frame;
   let elapsed = 0;
 
-  let fps = 60,
-    quality = 0;
-  function startAnimation(render) {
-    let lastTick = performance.now(),
-      lastDraw = lastTick,
-      carry = 0,
-      windowMs = 0,
-      samples = 0,
-      healthy = 0;
-
-    // A resume or resize can move us to a different display.
-    fps = Math.min(fps, 60);
-    const density = devicePixelRatio;
-    let since = lastTick,
-      callbacks = 0,
-      steady = 0,
-      required = 2,
-      misses = 0,
-      slowSince = 0;
-
-    function backOff(limit) {
-      fps = limit;
-      required = 8;
-      steady = misses = 0;
-    }
-
-    function measureRefresh(now) {
-      if (fps > 60 && now - lastTick > 11) {
-        if (++misses === 1) slowSince = lastTick;
-        if (misses >= 3 && now - slowSince >= 100) backOff(60);
-      } else misses = 0;
-
-      callbacks++;
-      if (now - since < 1000) return;
-      const rate = (1000 * callbacks) / (now - since);
-      since = now;
-      callbacks = 0;
-      if (fps < 60 || quality) return;
-
-      // Require headroom to enter 240, tolerate some jitter once there.
-      const limit = rate >= (fps === 240 ? 200 : 220) ? 240 : rate >= 115 ? 120 : 60;
-      if (fps > limit) backOff(limit);
-      else if (fps === limit) steady = 0;
-      else if (++steady >= required) {
-        fps *= 2;
-        steady = 0;
-      }
-    }
-
-    function tick(now) {
-      frame = requestAnimationFrame(tick);
-      if (now <= lastTick) return;
-
-      // Measure the browser before skipping draws so a capped renderer can recover.
-      if (now - since >= 1000 && density !== devicePixelRatio) return refresh();
-      measureRefresh(now);
-      windowMs += Math.min(150, now - lastTick);
-      lastTick = now;
-      samples++;
-      if (windowMs >= 2000) {
-        const average = windowMs / samples;
-        windowMs = samples = 0;
-        if (average > 36) fps = 24;
-        else if (average > 21 && fps >= 60) fps = 30;
-        if (average > 48 && quality < 2) {
-          quality++;
-          return refresh();
-        }
-        // Restore detail first, then one rate at a time after six healthy windows.
-        const recoverBelow = quality ? 43 : fps === 24 ? 34.5 : 18.5;
-        healthy = fps < 60 && average < recoverBelow ? healthy + 1 : 0;
-        if (healthy === 6) {
-          healthy = 0;
-          if (quality) {
-            quality--;
-            return refresh();
-          }
-          fps = fps === 24 ? 30 : 60;
-        }
-      }
-
-      const interval = 1000 / fps;
-      const ms = now - lastDraw;
-      const budget = ms + carry;
-      if (budget < interval - 0.25) return;
-      carry = Math.min(interval - 0.5, budget - interval);
-      lastDraw = now;
-      render(Math.min(100, ms) / 1000);
-    }
-    frame = requestAnimationFrame(tick);
-  }
-
   function refresh() {
-    cancelAnimationFrame(frame);
+    animation.stop();
     if (!draw) {
       root.style.setProperty("--pace", factor(settings.speed));
       root.style.setProperty("--playback", paused || document.hidden ? "paused" : "running");
@@ -616,7 +502,8 @@ SOFTWARE.
     const { clientWidth: w, clientHeight: h } = root;
     if (!w || !h) return;
     // Bound fill rate on high-DPI and ultra-wide displays.
-    const scale = (1 - 0.15 * quality) * Math.min(devicePixelRatio, 2, Math.sqrt(4_000_000 / (w * h)));
+    const scale =
+      (1 - 0.15 * animation.quality) * Math.min(devicePixelRatio, 2, Math.sqrt(4_000_000 / (w * h)));
     const width = Math.max(1, Math.round(w * scale));
     const height = Math.max(1, Math.round(h * scale));
     if (width !== canvas.width || height !== canvas.height) {
@@ -627,7 +514,7 @@ SOFTWARE.
     draw(true);
     const moving = sheetMoves() || hasImpressions();
     if (moving && settings.contrast && !paused && !reduced.matches) {
-      startAnimation((dt) => {
+      animation.start((dt) => {
         update(dt);
         draw();
       });
@@ -652,7 +539,7 @@ SOFTWARE.
   canvas.addEventListener("webglcontextlost", (event) => {
     event.preventDefault();
     resize.disconnect();
-    cancelAnimationFrame(frame);
+    animation.stop();
     canvas.remove();
     draw = null;
     refresh();
@@ -662,8 +549,6 @@ SOFTWARE.
     start();
     if (inspected) describe();
   });
-  reduced.addEventListener("change", refresh);
-  document.addEventListener("visibilitychange", refresh);
   function describe() {
     const hidden = draw ? [] : Object.keys(ranges).filter((key) => key !== "speed");
     const controls = { ...ranges, count: { ...ranges.count, max: count || ranges.count.max } };
@@ -724,57 +609,7 @@ SOFTWARE.
   }
   if (initialConfig) configure(initialConfig);
   shuffle();
-  // Each renderer also runs standalone. A pinned theme needs no theme observer.
-  function followTheme() {
-    if (["light", "dark"].includes(root.dataset.theme)) return;
-    const dark = matchMedia("(prefers-color-scheme: dark)");
-    const parents = [document.body, document.documentElement];
-    function pageTheme() {
-      for (const el of parents) {
-        for (const value of [el.dataset.theme, el.dataset.bsTheme]) {
-          if (value === "light" || value === "dark") return value;
-        }
-        if (el.classList.contains("dark")) return "dark";
-        if (el.classList.contains("light")) return "light";
-      }
-      const scheme = getComputedStyle(root).colorScheme.replace(/^only | only$/g, "");
-      return scheme === "light" || scheme === "dark" ? scheme : dark.matches ? "dark" : "light";
-    }
-    function syncTheme() {
-      const next = pageTheme();
-      if (root.dataset.theme === next) return;
-      root.dataset.theme = next;
-      refresh();
-    }
-    root.dataset.theme = pageTheme();
-    if (inGallery) return;
-    const observer = new MutationObserver(syncTheme);
-    for (const el of parents)
-      observer.observe(el, { attributeFilter: ["data-theme", "data-bs-theme", "class", "style"] });
-    dark.addEventListener("change", syncTheme);
-    return () => {
-      observer.disconnect();
-      dark.removeEventListener("change", syncTheme);
-    };
-  }
-  const stopTheme = followTheme();
-  if (!inGallery) {
-    // Watch only the mount path. Moving a connected host keeps its animation.
-    const mount = new MutationObserver((changes) => {
-      if (!changes.some((change) => change.removedNodes.length)) return;
-      mount.disconnect();
-      if (root.isConnected) return watchParents();
-      cancelAnimationFrame(frame);
-      resize.disconnect();
-      document.removeEventListener("visibilitychange", refresh);
-      reduced.removeEventListener("change", refresh);
-      stopTheme?.();
-    });
-    function watchParents() {
-      for (let node = root.parentNode; node; node = node.parentNode) mount.observe(node, { childList: true });
-    }
-    watchParents();
-  }
+  scene.mount({ resize });
   start();
   if (!draw) refresh();
 })();

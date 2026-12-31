@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+## [2.0.0] - 2026-12-31
+
+- Load the shared `background.js` before the renderer. It handles adaptive animation, seeds, theme changes and cleanup.
+- Use the shared background settings for light and dark colours and optional blur.
+
 ## [1.1.0] - 2026-12-30
 
 - Adapt to fast displays up to 240 fps and tolerate brief frame delays.

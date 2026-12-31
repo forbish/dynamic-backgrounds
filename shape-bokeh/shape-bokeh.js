@@ -25,27 +25,8 @@ SOFTWARE.
   const host = document.querySelector(".shape-bokeh");
   if (!host) return;
 
-  const query = new URLSearchParams(location.search);
-  const inGallery = parent !== window && query.has("preview");
-  let initialConfig;
-  if (host.dataset.config) {
-    try {
-      initialConfig = JSON.parse(host.dataset.config);
-    } catch (error) {
-      console.warn("Invalid Shape Bokeh configuration.", error);
-    }
-  }
-  const startSeed = inGallery && query.has("seed") ? Number(query.get("seed")) : initialConfig?.seed;
-  const seeded = Number.isInteger(startSeed) && startSeed >= 0 && startSeed <= 0xffffffff;
-  let state = startSeed;
-  // Mulberry32 keeps a repeatable stream local to this standalone renderer.
-  function unitRandom() {
-    if (!seeded) return Math.random();
-    state = (state + 0x6d2b79f5) | 0;
-    let n = Math.imul(state ^ (state >>> 15), state | 1);
-    n ^= n + Math.imul(n ^ (n >>> 7), n | 61);
-    return ((n ^ (n >>> 14)) >>> 0) / 4294967296;
-  }
+  const scene = DynamicBackgrounds.create(host, refresh);
+  const { inGallery, initialConfig, unitRandom, animation, reduced, rgb } = scene;
 
   const blades = {
     triangle: 3,
@@ -103,6 +84,7 @@ SOFTWARE.
     rose: [0.22, 0.09, 0.29, 0.5, 0.17, 0.42, 0.81, 0.36, 0.53, 0.99, 0.66, 0.64, 1, 0.91, 0.78],
   };
   const ranges = {
+    ...scene.fields,
     palette: { label: "Palette", options: palettes, ramps, value: "original" },
     low: { label: "Colour A", type: "color", value: "#597bad", when: { palette: ["custom"] } },
     high: { label: "Colour B", type: "color", value: "#ffac75", when: { palette: ["custom"] } },
@@ -131,7 +113,6 @@ SOFTWARE.
     blur: { label: "Softness", min: 0, max: 100, step: 1, value: [10, 85], unit: "%" },
     count: { label: "Lights", min: 1, max: 48, step: 1, value: 32 },
     glow: { label: "Glow", min: 0, max: 200, step: 5, value: 100, unit: "%" },
-    contrast: { label: "Contrast", min: 0, max: 200, step: 5, value: 100, unit: "%" },
     colour: {
       legacy: true,
       when: { palette: ["paper"] },
@@ -144,23 +125,16 @@ SOFTWARE.
     },
     grain: { label: "Grain", min: 0, max: 200, step: 5, value: 70, unit: "%" },
   };
-  const rgb = (hex) =>
-    hex
-      .slice(1)
-      .match(/../g)
-      .map((pair) => parseInt(pair, 16) / 255);
   ranges.palette.ramps = {
     original: [...rgb(ranges.low.value), ...rgb(ranges.high.value)],
     ...ramps,
   };
   const fields = Object.entries(ranges);
   const settings = Object.fromEntries(fields.map(([key, range]) => [key, range.value]));
-  const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   const canvas = document.createElement("canvas");
   canvas.setAttribute("aria-hidden", "true");
   const gl = canvas.getContext("webgl", { antialias: false, depth: false, stencil: false, alpha: false });
   let draw,
-    frame,
     inspected = false;
   let paused = inGallery; // Wait for the gallery’s first configuration before advancing.
   const lights = [];
@@ -230,6 +204,7 @@ SOFTWARE.
       c = mix(c, stops[3], clamp(4.*t-2., 0., 1.));
       return mix(c, stops[4], clamp(4.*t-3., 0., 1.));
     }
+    uniform vec4 backdrop;
     uniform vec4 style;
     uniform vec3 lens;
     uniform vec3 star;
@@ -285,6 +260,10 @@ SOFTWARE.
       float day = style.x;
       vec3 bone = mix(vec3(53.,50.,53.), vec3(244.,235.,227.), day) / 255.;
       vec3 mist = mix(vec3(23.,31.,43.), vec3(209.,213.,221.), day) / 255.;
+      if (backdrop.w > .5) {
+        mist = mix(pearl, mist, .2);
+        bone = mix(pearl, bone, .2);
+      }
       vec3 col = mix(mist, pearl, .78 * wash(uv - vec2(.62,.42)));
       col = mix(col, bone, wash(uv - vec2(.12,.85)));
       col = mix(col, mist, .72 * wash(uv - vec2(.9,.2)));
@@ -348,7 +327,7 @@ SOFTWARE.
     void main() {
       vec2 view = stage == 1 ? ceil(resolution * .5) : resolution;
       vec2 uv = gl_FragCoord.xy / view;
-      vec3 pearl = mix(vec3(35.,39.,47.), vec3(239.,234.,231.), style.x) / 255.;
+      vec3 pearl = backdrop.rgb;
       vec3 col;
       if (stage == 2) col = texture2D(layer,uv).rgb;
       else col = illuminate(uv,pearl);
@@ -382,6 +361,7 @@ SOFTWARE.
     gl.linkProgram(program);
     if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program));
     gl.useProgram(program);
+    const backdrop = gl.getUniformLocation(program, "backdrop");
     gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
     const p = gl.getAttribLocation(program, "p");
@@ -412,6 +392,7 @@ SOFTWARE.
       gl.uniform4f(tintB, ...rgb(original ? ranges.high.value : settings.high), settings.contrast / 100);
       const colour =
         settings.palette === "spectrum" ? 4 : settings.palette === "paper" ? settings.colour / 100 : 1;
+      scene.paint(gl, backdrop, settings);
       gl.uniform4f(style, Number(day), settings.glow / 100, colour, settings.grain / 100);
     }
 
@@ -505,106 +486,15 @@ SOFTWARE.
     };
   }
 
-  let fps = 60,
-    quality = 0;
-  function startAnimation(render) {
-    let lastTick = performance.now(),
-      lastDraw = lastTick,
-      carry = 0,
-      windowMs = 0,
-      samples = 0,
-      healthy = 0;
-
-    // A resume or resize can move us to a different display.
-    fps = Math.min(fps, 60);
-    const density = devicePixelRatio;
-    let since = lastTick,
-      callbacks = 0,
-      steady = 0,
-      required = 2,
-      misses = 0,
-      slowSince = 0;
-
-    function backOff(limit) {
-      fps = limit;
-      required = 8;
-      steady = misses = 0;
-    }
-
-    function measureRefresh(now) {
-      if (fps > 60 && now - lastTick > 11) {
-        if (++misses === 1) slowSince = lastTick;
-        if (misses >= 3 && now - slowSince >= 100) backOff(60);
-      } else misses = 0;
-
-      callbacks++;
-      if (now - since < 1000) return;
-      const rate = (1000 * callbacks) / (now - since);
-      since = now;
-      callbacks = 0;
-      if (fps < 60 || quality) return;
-
-      // Require headroom to enter 240, tolerate some jitter once there.
-      const limit = rate >= (fps === 240 ? 200 : 220) ? 240 : rate >= 115 ? 120 : 60;
-      if (fps > limit) backOff(limit);
-      else if (fps === limit) steady = 0;
-      else if (++steady >= required) {
-        fps *= 2;
-        steady = 0;
-      }
-    }
-
-    function tick(now) {
-      frame = requestAnimationFrame(tick);
-      if (now <= lastTick) return;
-
-      // Measure the browser before skipping draws so a capped renderer can recover.
-      if (now - since >= 1000 && density !== devicePixelRatio) return refresh();
-      measureRefresh(now);
-      windowMs += Math.min(150, now - lastTick);
-      lastTick = now;
-      samples++;
-      if (windowMs >= 2000) {
-        const average = windowMs / samples;
-        windowMs = samples = 0;
-        if (average > 36) fps = 24;
-        else if (average > 21 && fps >= 60) fps = 30;
-        if (average > 48 && quality < 2) {
-          quality++;
-          return refresh();
-        }
-        // Restore detail first, then one rate at a time after six healthy windows.
-        const recoverBelow = quality ? 43 : fps === 24 ? 34.5 : 18.5;
-        healthy = fps < 60 && average < recoverBelow ? healthy + 1 : 0;
-        if (healthy === 6) {
-          healthy = 0;
-          if (quality) {
-            quality--;
-            return refresh();
-          }
-          fps = fps === 24 ? 30 : 60;
-        }
-      }
-
-      const interval = 1000 / fps;
-      const ms = now - lastDraw;
-      const budget = ms + carry;
-      if (budget < interval - 0.25) return;
-      carry = Math.min(interval - 0.5, budget - interval);
-      lastDraw = now;
-      render(Math.min(100, ms) / 1000);
-    }
-    frame = requestAnimationFrame(tick);
-  }
-
   function refresh() {
-    cancelAnimationFrame(frame);
+    animation.stop();
     if (document.hidden) return;
     const light = host.dataset.theme === "light";
     canvas.hidden = !draw;
     if (!draw) return;
     const scale =
-      (1 - 0.15 * quality) * Math.min(devicePixelRatio, 1.5, Math.sqrt(4000000 / (innerWidth * innerHeight)));
+      (1 - 0.15 * animation.quality) *
+      Math.min(devicePixelRatio, 1.5, Math.sqrt(4000000 / (innerWidth * innerHeight)));
     const w = Math.max(1, Math.floor(innerWidth * scale)),
       h = Math.max(1, Math.floor(innerHeight * scale));
     if (canvas.width !== w || canvas.height !== h) {
@@ -613,7 +503,7 @@ SOFTWARE.
     }
     draw(0, light);
     if (visibleLights() && !paused && !reduced.matches) {
-      startAnimation(draw);
+      animation.start(draw);
     }
   }
 
@@ -707,59 +597,6 @@ SOFTWARE.
     start();
   });
   canvas.addEventListener("webglcontextrestored", start);
-  addEventListener("resize", refresh);
-  document.addEventListener("visibilitychange", refresh);
-  reduced.addEventListener("change", refresh);
-  // Each renderer also runs standalone. A pinned theme needs no theme observer.
-  function followTheme() {
-    if (["light", "dark"].includes(host.dataset.theme)) return;
-    const dark = matchMedia("(prefers-color-scheme: dark)");
-    const parents = [document.body, document.documentElement];
-    function pageTheme() {
-      for (const el of parents) {
-        for (const value of [el.dataset.theme, el.dataset.bsTheme]) {
-          if (value === "light" || value === "dark") return value;
-        }
-        if (el.classList.contains("dark")) return "dark";
-        if (el.classList.contains("light")) return "light";
-      }
-      const scheme = getComputedStyle(host).colorScheme.replace(/^only | only$/g, "");
-      return scheme === "light" || scheme === "dark" ? scheme : dark.matches ? "dark" : "light";
-    }
-    function syncTheme() {
-      const next = pageTheme();
-      if (host.dataset.theme === next) return;
-      host.dataset.theme = next;
-      refresh();
-    }
-    host.dataset.theme = pageTheme();
-    if (inGallery) return;
-    const observer = new MutationObserver(syncTheme);
-    for (const el of parents)
-      observer.observe(el, { attributeFilter: ["data-theme", "data-bs-theme", "class", "style"] });
-    dark.addEventListener("change", syncTheme);
-    return () => {
-      observer.disconnect();
-      dark.removeEventListener("change", syncTheme);
-    };
-  }
-  const stopTheme = followTheme();
-  if (!inGallery) {
-    // Watch only the mount path. Moving a connected host keeps its animation.
-    const mount = new MutationObserver((changes) => {
-      if (!changes.some((change) => change.removedNodes.length)) return;
-      mount.disconnect();
-      if (host.isConnected) return watchParents();
-      cancelAnimationFrame(frame);
-      removeEventListener("resize", refresh);
-      document.removeEventListener("visibilitychange", refresh);
-      reduced.removeEventListener("change", refresh);
-      stopTheme?.();
-    });
-    function watchParents() {
-      for (let node = host.parentNode; node; node = node.parentNode) mount.observe(node, { childList: true });
-    }
-    watchParents();
-  }
+  scene.mount();
   start();
 })();

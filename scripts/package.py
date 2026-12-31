@@ -25,10 +25,19 @@ RUNTIME = {
     for name in STYLED
 }
 RUNTIME["kaleidoscope"] = ["kaleidoscope/index.html", "kaleidoscope/kaleidoscope.js"]
-GALLERY_FILES = ["index.html", "preview.js", "preview.css", "assets/favicon.png"]
+SHARED = ["background.js", "blur.css"]
+GALLERY_FILES = [
+    *SHARED,
+    "index.html",
+    "preview.js",
+    "preview.css",
+    "assets/favicon.png",
+]
 RUNTIME["preview"] = GALLERY_FILES + [
     path for files in RUNTIME.values() for path in files
 ]
+for renderer in RENDERERS:
+    RUNTIME[renderer].extend(SHARED)
 NUMBER = r"(?:0|[1-9][0-9]*)"
 VERSION = re.compile(rf"{NUMBER}\.{NUMBER}\.{NUMBER}")
 
@@ -85,9 +94,13 @@ def files(component):
 
 def check():
     notice = (ROOT / "LICENSE").read_text(encoding="utf-8").strip()
-    for name in RENDERERS:
-        if notice not in (ROOT / name / f"{name}.js").read_text(encoding="utf-8"):
-            raise ValueError(f"Missing or stale MIT notice in {name}")
+    for path in RUNTIME["preview"]:
+        if (
+            path.endswith(".js")
+            and path != "preview.js"
+            and notice not in (ROOT / path).read_text(encoding="utf-8")
+        ):
+            raise ValueError(f"Missing or stale MIT notice in {path}")
     for component in COMPONENTS:
         version, _ = metadata(component)
         for path in files(component):
@@ -198,12 +211,17 @@ def site(output, published=None, required=()):
     # Keep the controls and renderer schemas in sync across cached Pages deployments.
     for index in output.rglob("index.html"):
         html = index.read_text(encoding="utf8")
-        for asset in index.parent.iterdir():
-            if asset.suffix in (".js", ".css"):
-                digest = hashlib.sha256(asset.read_bytes()).hexdigest()
-                html = html.replace(
-                    f'"{asset.name}"', f'"{versioned(asset.name, digest)}"'
+        component = "preview" if index.parent == output else index.parent.name
+        paths = GALLERY_FILES if component == "preview" else RUNTIME[component]
+        for path in paths:
+            if path.endswith((".js", ".css")):
+                digest = hashlib.sha256((output / path).read_bytes()).hexdigest()
+                name = (
+                    "../" + path
+                    if component != "preview" and path in SHARED
+                    else Path(path).name
                 )
+                html = html.replace(f'"{name}"', f'"{versioned(name, digest)}"')
         index.write_text(html, encoding="utf8")
     return pin_releases(output, published, required) if published else {}
 
@@ -251,9 +269,9 @@ def delivery_checks(output, pins):
             checks[PAGES + path] = expected
         if path.endswith((".js", ".css")):
             checks[PAGES + versioned(path, digest)] = expected
-            name = path.partition("/")[0]
-            if name in pins:
-                checks[pins[name] + path] = expected
+            for name, base in pins.items():
+                if path in RUNTIME[name]:
+                    checks[base + path] = expected
     return checks
 
 

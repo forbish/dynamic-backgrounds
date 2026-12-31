@@ -1,4 +1,5 @@
 import hashlib
+import posixpath
 import re
 import tempfile
 import unittest
@@ -34,7 +35,20 @@ class DistributionTests(unittest.TestCase):
             for url in links:
                 if "://" not in url and not url.startswith("#"):
                     path = re.split(r"[?#]", url)[0]
-                    self.assertIn((Path(doc).parent / path).as_posix(), names, doc)
+                    self.assertIn(
+                        posixpath.normpath((Path(doc).parent / path).as_posix()),
+                        names,
+                        doc,
+                    )
+
+    def test_gallery_uses_one_intact_preset(self):
+        css = (package.ROOT / "preview.css").read_bytes()
+        header, bundle = css.split(b"@layer glasskit-preset {\n")
+        upstream, _ = bundle.split(b"}\n\n/* Dynamic Backgrounds gallery */")
+        digest = hashlib.sha256(upstream).hexdigest().encode()
+        self.assertIn(b"package/dist/glasskit-preset.css SHA-256: " + digest, header)
+        self.assertEqual(css.count(b"/* GlassKitPreset\n"), 1)
+        self.assertNotIn(b"@import ", css)
 
     def test_pages_contains_only_the_runtime(self):
         package.site(self.site)
@@ -42,6 +56,11 @@ class DistributionTests(unittest.TestCase):
         self.assertEqual(paths, set(package.RUNTIME["preview"]))
         self.assertIn("index.html", paths)
         self.assertIn("assets/favicon.png", paths)
+        for name in package.RENDERERS:
+            index = (self.site / name / "index.html").read_text(encoding="utf-8")
+            for file in package.SHARED:
+                digest = hashlib.sha256((self.site / file).read_bytes()).hexdigest()
+                self.assertIn("../" + package.versioned(file, digest), index)
         self.assertEqual(
             {p.split("/")[0] for p in paths if "/" in p}, {"assets", *package.RENDERERS}
         )
@@ -65,6 +84,10 @@ class DistributionTests(unittest.TestCase):
                     self.assertEqual(
                         bundle.read("LICENSE"), (package.ROOT / "LICENSE").read_bytes()
                     )
+                    for path in package.SHARED:
+                        self.assertEqual(
+                            bundle.read(path), (package.ROOT / path).read_bytes()
+                        )
                     self.assert_local_links(bundle)
                     self.assertNotIn("kaleidoscope/glassmorphism.js", names)
                     if name == "preview":
@@ -76,7 +99,8 @@ class DistributionTests(unittest.TestCase):
                     else:
                         self.assertTrue(
                             all(
-                                p == "LICENSE" or p.startswith(name + "/")
+                                p in ("LICENSE", *package.SHARED)
+                                or p.startswith(name + "/")
                                 for p in names
                             )
                         )
@@ -104,6 +128,7 @@ class DistributionTests(unittest.TestCase):
                 commit + "\n",
                 (package.ROOT / "shape-field/shape-field.js").read_bytes(),
                 (package.ROOT / "shape-field/shape-field.css").read_bytes(),
+                *((package.ROOT / file).read_bytes() for file in package.SHARED),
             ],
         ) as git, patch.object(package, "check_cdn") as check:
             pins = package.site(self.site, published=catalog)
@@ -116,7 +141,8 @@ class DistributionTests(unittest.TestCase):
         )
         self.assertEqual(
             [call.args[0] for call in check.call_args_list],
-            [base + "shape-field/shape-field." + ext for ext in ("js", "css")],
+            [base + "shape-field/shape-field." + ext for ext in ("js", "css")]
+            + [base + file for file in package.SHARED],
         )
         self.assertEqual(
             git.call_args_list[0].args[0][-1],
