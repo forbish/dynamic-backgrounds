@@ -4,6 +4,11 @@ This file tracks the gallery (`preview`). Each background has its own changelog.
 
 ## [Unreleased]
 
+## [1.2.2] - 2026-12-31
+
+- Show the configurator version and a link to @forbish below the wallpaper controls.
+- Pin GlassKitPreset 1.0.0 with the same stylesheet as 0.2.0.
+
 ## [1.2.1] - 2026-12-31
 
 - Use GlassKitPreset 0.2.0 for the gallery tint and nested glass highlights.
