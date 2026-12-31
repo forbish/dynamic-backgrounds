@@ -3,9 +3,11 @@
   const frame = $("iframe");
   const picker = $("#wallpaper");
   const panel = $("#panel");
+  const panelRows = $("#ranges");
   const settings = $("#settings");
   const pause = $("#pause");
   const theme = $("#theme");
+  const blur = backgroundBlur();
   const curved = $("#curved");
   const exportButton = $("#export");
   const dialog = $("#export-dialog");
@@ -77,17 +79,41 @@
     return typeof value === "boolean" ? Number(value) : value;
   }
 
+  // Holding an arrow key can exhaust WebKit's history budget before the key is released.
+  let repeating = false;
+  $("#tuning").addEventListener(
+    "keydown",
+    (event) => {
+      if (event.repeat) repeating = true;
+    },
+    true
+  );
+  function finishRepeat() {
+    if (!repeating) return;
+    repeating = false;
+    save();
+  }
+  $("#tuning").addEventListener("keyup", finishRepeat);
+  $("#tuning").addEventListener("focusout", finishRepeat);
+  window.addEventListener("blur", finishRepeat);
+
+  function saveAppearance(query) {
+    if (manualTheme) query.set("theme", manualTheme);
+    else query.delete("theme");
+    blur.write(query);
+  }
+
   function save(changed = overrides()) {
-    if (colours.open) return;
+    if (colours.open || repeating) return;
     // A quick theme change can arrive before the iframe sends its controls.
     const query = new URLSearchParams(controls ? undefined : params);
     if (pinned) query.set("seed", sceneSeed);
-    if (manualTheme) query.set("theme", manualTheme);
+    saveAppearance(query);
     for (const [key, value] of Object.entries(changed)) query.set(key, queryValue(key, value));
     if (controls) rememberDraft(query);
     params = query;
-    const suffix = query.size ? "?" + query : "";
-    history.replaceState(null, "", "#" + picker.value + suffix);
+    const hash = "#" + picker.value + (query.size ? "?" + query : "");
+    if (hash !== location.hash) history.replaceState(null, "", hash);
   }
 
   function update(changed = overrides()) {
@@ -180,7 +206,9 @@
 
   function showPlayback() {
     // A paused bookmark can still be unpaused for export under reduced motion.
-    pause.hidden = !controls || (!values.paused && (controls.motion === false || reduced.matches));
+    const hidden = !controls || (!values.paused && (controls.motion === false || reduced.matches));
+    if (hidden && document.activeElement === pause) picker.focus();
+    pause.hidden = hidden;
     pause.setAttribute("aria-pressed", String(values.paused));
     pause.querySelector("span").textContent = values.paused ? "Resume" : "Pause";
     pause.setAttribute("aria-label", values.paused ? "Resume motion" : "Pause motion");
@@ -388,7 +416,7 @@
     });
   }
 
-  function pickColour(title, original, change) {
+  function pickColour(key, change) {
     const code = $("#colour-code");
     function paint(hex) {
       $("#colour-chip").style.backgroundColor = hex;
@@ -429,12 +457,13 @@
         paint(hex);
         change(hex);
       };
-    $("#colour-title").textContent = title;
-    setChannels(original);
-    paint(original);
+    $("#colour-title").textContent = controls.ranges[key].label;
+    setChannels(values[key]);
+    paint(values[key]);
     function cancel() {
       colours.close();
       buildPanel();
+      $(`[data-key="${key}"] button`).focus();
     }
     colours.oncancel = cancel;
     $("#colour-cancel").onclick = cancel;
@@ -466,14 +495,14 @@
     hex.value = values[key] = /^#[0-9a-f]{6}$/i.test(raw) ? raw.toLowerCase() : range.value;
     button.style.backgroundColor = hex.value;
     function change(value) {
-      swatchesEdited = true;
+      if (key === "low" || key === "high") swatchesEdited = true;
       values[key] = value;
       button.style.backgroundColor = value;
       updateCustomPreview();
       previewDrag();
     }
     button.onclick = () =>
-      pickColour(range.label, values[key], (value) => {
+      pickColour(key, (value) => {
         hex.value = value;
         change(value);
       });
@@ -578,13 +607,10 @@
 
   function layoutControls() {
     const sections = picker.selectedOptions[0].dataset.sections?.split(" ") ?? [];
-    $("#ranges")
-      .querySelectorAll("hr")
-      .forEach((line) => line.remove());
-    const rows = [...$("#ranges").children, ...$("#palette-controls").children];
+    panelRows.querySelectorAll("hr").forEach((line) => line.remove());
+    const sharedRows = $("#palette-controls");
+    const rows = [...panelRows.children, ...sharedRows.children];
     const byKey = new Map(rows.map((row) => [row.dataset.key, row]));
-    const panelRows = $("#ranges"),
-      sharedRows = $("#palette-controls");
     let next = panelRows.firstElementChild;
     let unpaired,
       divide = false;
@@ -597,7 +623,16 @@
       "drift",
       "motion",
       "scale",
+      "thickness",
       "count",
+      "waves",
+      "amplitude",
+      "twist",
+      "entry",
+      "exit",
+      "bevel",
+      "shadow",
+      "sheen",
       "wide",
       "folds",
       "layers",
@@ -685,6 +720,13 @@
     return true;
   }
 
+  function showSlider(input, output, unit) {
+    const percent = (100 * (input.valueAsNumber - input.min)) / (input.max - input.min);
+    input.style.setProperty("--fill", percent + "%");
+    output.value = input.value + (unit || "");
+    input.setAttribute("aria-valuetext", output.value);
+  }
+
   function slider(key, range, fixed) {
     if (Array.isArray(range.value) && fixed === undefined) return bounds(key, range);
     const row = document.createElement("div");
@@ -698,7 +740,7 @@
     input.max = range.max;
     input.step = range.step;
     const raw = params.get(key);
-    input.value = fixed ?? (/^\d+(?:\.\d+)?$/.test(raw) ? raw : range.value);
+    input.value = fixed ?? (/^-?\d+(?:\.\d+)?$/.test(raw) ? raw : range.value);
     label.textContent = range.label;
     label.append(output);
     row.append(label, input);
@@ -706,10 +748,7 @@
     function read() {
       const value = input.valueAsNumber;
       values[key] = fixed === undefined ? value : [value, value];
-      const percent = (100 * (value - range.min)) / (range.max - range.min);
-      input.style.setProperty("--fill", percent + "%");
-      output.value = value + (range.unit || "");
-      input.setAttribute("aria-valuetext", output.value);
+      showSlider(input, output, range.unit);
     }
     read();
     input.oninput = () => {
@@ -789,20 +828,24 @@
     fixedRanges.clear();
     indicators.clear();
     $("#palette-controls").replaceChildren();
-    $("#ranges").replaceChildren(
-      ...controls.fields.map(([key, range]) => {
-        const make = range.options
-          ? choice
-          : range.type === "color"
-            ? swatch
-            : range.type === "point"
-              ? point
-              : slider;
-        const row = make(key, range);
-        row.dataset.key = key;
-        return row;
-      })
-    );
+    const colours = $("#background-colours");
+    colours.replaceChildren();
+    panelRows.replaceChildren();
+    for (const [key, range] of controls.fields) {
+      const make = range.options
+        ? choice
+        : range.type === "color"
+          ? swatch
+          : range.type === "point"
+            ? point
+            : slider;
+      const row = make(key, range);
+      row.dataset.key = key;
+      if (range.background) {
+        row.hidden = controls.hidden?.includes(key) ?? false;
+        colours.append(row);
+      } else panelRows.append(row);
+    }
     updateCustomPreview();
     syncDriftMode(draft?.fixed);
     layoutControls();
@@ -837,6 +880,15 @@
       params.set("curved", name === "paper-contours" ? "1" : "0");
       name = "shape-canvas";
     }
+    // Kaleidoscope used a 0–3px canvas filter. Bokeh's blur means light softness.
+    if (name === "kaleidoscope" && params.has("blur")) {
+      const radius = Math.min(3, Number(params.get("blur")));
+      if (radius > 0 && !params.has("frost")) {
+        params.set("frost", "1");
+        params.set("blurRadius", String(radius));
+      }
+      params.delete("blur");
+    }
     if (name === "shape-bokeh" && !params.has("palette")) {
       if (params.has("low") || params.has("high")) params.set("palette", "custom");
       else if (params.has("colour")) params.set("palette", "paper");
@@ -866,6 +918,7 @@
   }
 
   function load() {
+    repeating = false;
     const bookmark = readBookmark();
     params = bookmark.params;
     picker.value = bookmark.option.value;
@@ -883,6 +936,7 @@
     values = {};
     $("#tuning").hidden = $("#reset").hidden = pause.hidden = true;
     manualTheme = ["dark", "light"].includes(params.get("theme")) ? params.get("theme") : null;
+    blur.read(params);
     setTheme();
     loadFrame();
   }
@@ -902,6 +956,49 @@
     buildPanel();
   });
 
+  function backgroundBlur() {
+    const enabled = $("#blur");
+    const radius = Object.assign($("#blur-radius"), DynamicBackgrounds.blur);
+    const output = $("#blur-options output");
+    function render() {
+      $("#blur-options").hidden = !enabled.checked;
+      showSlider(radius, output, "px");
+      frame.style.setProperty("--wallpaper-blur", radius.value + "px");
+      frame.toggleAttribute("data-wallpaper-blur", enabled.checked);
+    }
+    enabled.onchange = () => {
+      render();
+      save();
+    };
+    radius.oninput = render;
+    radius.onchange = () => save();
+    radius.title = "Double-click to reset";
+    radius.ondblclick = () => {
+      radius.value = radius.defaultValue;
+      render();
+      save();
+    };
+    return {
+      read(query) {
+        enabled.checked = query.get("frost") === "1";
+        const raw = query.get("blurRadius");
+        radius.value = /^\d+(?:\.\d+)?$/.test(raw) ? raw : radius.defaultValue;
+        render();
+      },
+      write(query) {
+        if (enabled.checked) query.set("frost", "1");
+        else query.delete("frost");
+        if (radius.value !== radius.defaultValue) query.set("blurRadius", radius.value);
+        else query.delete("blurRadius");
+      },
+      attributes() {
+        if (!enabled.checked) return "";
+        const style =
+          radius.value === radius.defaultValue ? "" : ` style="--wallpaper-blur: ${radius.value}px"`;
+        return " data-wallpaper-blur" + style;
+      },
+    };
+  }
   theme.onclick = () => {
     manualTheme = currentTheme() === "light" ? "dark" : "light";
     setTheme();
@@ -926,8 +1023,7 @@
   picker.onchange = () => {
     returning = picker.value;
     const query = new URLSearchParams(drafts.get(picker.value)?.query);
-    if (manualTheme) query.set("theme", manualTheme);
-    else query.delete("theme");
+    saveAppearance(query);
     location.hash = picker.value + (query.size ? "?" + query : "");
   };
   curved.onchange = () => {
@@ -943,6 +1039,7 @@
   };
   $("#reset").onclick = () => {
     params = new URLSearchParams();
+    blur.read(params);
     pinned = false;
     drafts.delete(picker.value);
     buildPanel();
@@ -981,24 +1078,28 @@
       .replaceAll("'", "&#39;")
       .replaceAll("<", "&lt;");
     const attribute = Object.keys(config).length ? ` data-config='${json}'` : "";
-    const host = `<div class="${name}" aria-hidden="true"${attribute}></div>`;
+    const effect = blur.attributes();
+    const styles = [css, effect && "blur.css"].filter(Boolean);
+    const host = `<div class="${name}" aria-hidden="true"${attribute}${effect}></div>`;
     exported.host = host;
+    exported.styles = styles;
     exported.assets = (path) =>
       [
-        css && '<link rel="stylesheet" href="' + path(css) + '">',
+        ...styles.map((file) => '<link rel="stylesheet" href="' + path(file) + '">'),
         host,
+        '<script defer src="' + path("background.js") + '"></script>',
         '<script defer src="' + path(script) + '"></script>',
-      ]
-        .filter(Boolean)
-        .join("\n");
+      ].join("\n");
     const base = published.checked && release ? exported.cdn : "./";
     snippet.value = exported.assets((path) => base + path);
     const setup =
       release && published.checked
         ? "Paste into the body. The renderer is pinned to " + release + "."
-        : "Copy the " + name + " folder beside your page, then paste this into the body.";
+        : `Copy background.js and the ${name} folder${effect ? " and blur.css" : ""} beside your page, then paste into the body.`;
     $("#export-help").textContent =
-      setup + (lockTheme.checked ? "" : " Follows the app theme, then the system.");
+      setup +
+      (lockTheme.checked ? "" : " Follows the app theme, then the system.") +
+      (effect ? " Toggle data-wallpaper-blur on the wallpaper to switch blur on or off." : "");
     status.textContent = localFile
       ? "Saved HTML links to the local files. Keep this folder in place."
       : "Saved HTML includes the renderer and works offline.";
@@ -1073,10 +1174,21 @@
     return source;
   }
 
-  async function standaloneBody({ host, css, script, assets }, signal) {
+  async function standaloneBody({ host, styles, script, assets }, signal) {
     if (localFile) return assets((path) => new URL(path, document.baseURI).href);
-    const [style, code] = await Promise.all([css ? readAsset(css, signal) : "", readAsset(script, signal)]);
-    return (style ? "<style>\n" + style + "</style>\n" : "") + host + "\n<script>\n" + code + "</script>";
+    const [base, code, ...sheets] = await Promise.all(
+      ["background.js", script, ...styles].map((file) => readAsset(file, signal))
+    );
+    const style = sheets.join("\n");
+    return (
+      (style ? "<style>\n" + style + "</style>\n" : "") +
+      host +
+      "\n<script>\n" +
+      base +
+      "\n" +
+      code +
+      "</script>"
+    );
   }
 
   download.onclick = async () => {

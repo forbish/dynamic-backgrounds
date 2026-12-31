@@ -25,27 +25,8 @@ SOFTWARE.
   const root = document.querySelector(".shape-field");
   if (!root) return;
 
-  const query = new URLSearchParams(location.search);
-  const inGallery = parent !== window && query.has("preview");
-  let initialConfig;
-  if (root.dataset.config) {
-    try {
-      initialConfig = JSON.parse(root.dataset.config);
-    } catch (error) {
-      console.warn("Invalid Shape Field configuration.", error);
-    }
-  }
-  const startSeed = inGallery && query.has("seed") ? Number(query.get("seed")) : initialConfig?.seed;
-  const seeded = Number.isInteger(startSeed) && startSeed >= 0 && startSeed <= 0xffffffff;
-  let state = startSeed;
-  // Mulberry32 keeps a repeatable stream local to this standalone renderer.
-  function unitRandom() {
-    if (!seeded) return Math.random();
-    state = (state + 0x6d2b79f5) | 0;
-    let n = Math.imul(state ^ (state >>> 15), state | 1);
-    n ^= n + Math.imul(n ^ (n >>> 7), n | 61);
-    return ((n ^ (n >>> 14)) >>> 0) / 4294967296;
-  }
+  const scene = DynamicBackgrounds.create(root, refresh);
+  const { inGallery, initialConfig, unitRandom, seeded, animation, reduced, rgb } = scene;
 
   const canvas = document.createElement("canvas");
   const gl = canvas.getContext("webgl", {
@@ -88,6 +69,7 @@ SOFTWARE.
   const originalPreview = [209, 213, 221, 239, 234, 231, 244, 235, 227].map((n) => n / 255);
   const darkPreview = [23, 31, 43, 35, 39, 47, 53, 50, 53].map((n) => n / 255);
   const ranges = {
+    ...scene.fields,
     palette: {
       label: "Palette",
       options: palettes,
@@ -97,7 +79,6 @@ SOFTWARE.
     },
     low: { label: "Cool tint", type: "color", value: "#597bad", when: { palette: ["custom"] } },
     high: { label: "Warm tint", type: "color", value: "#ffac75", when: { palette: ["custom"] } },
-    contrast: { label: "Contrast", min: 0, max: 200, step: 5, value: 100, unit: "%" },
     speed: { label: "Speed", min: 10, max: 300, step: 5, value: [100, 100], unit: "%" },
     drift: { label: "Drift rate", min: 0, max: 500, step: 5, value: 100, unit: "%" },
     motion: { label: "Sheet motion", min: 0, max: 180, step: 5, value: 100, unit: "%" },
@@ -106,11 +87,6 @@ SOFTWARE.
     grain: { label: "Grain", min: 0, max: 200, step: 5, value: 100, unit: "%" },
     count: { label: "Impressions", min: 0, max: 10, step: 1, value: 5 },
   };
-  const rgb = (hex) =>
-    hex
-      .slice(1)
-      .match(/../g)
-      .map((pair) => parseInt(pair, 16) / 255);
   function paperTints() {
     const stops = ramps[settings.palette];
     return stops ? [stops.slice(0, 3), stops.slice(-3)] : [rgb(settings.low), rgb(settings.high)];
@@ -120,7 +96,6 @@ SOFTWARE.
   let paused = inGallery; // Wait for the gallery’s first configuration before advancing.
   let inspected = false;
 
-  const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   // Initial [progress, vertical position] pairs spread the moving relief
   // over the whole composition while the first set of paths gets underway.
   const starts = [
@@ -145,6 +120,7 @@ SOFTWARE.
   const fragment = `
     precision highp float;
     uniform vec4 tintA, tintB;
+    uniform vec4 backdrop;
     uniform vec4 screen;
     uniform vec4 motion[5];
     uniform vec4 placement[${count}];
@@ -238,46 +214,54 @@ SOFTWARE.
         pearl = mix(mist, bone, .5);
       }
 
+      if (backdrop.w > .5) pearl = backdrop.rgb * 255.;
       // A cool base with warm light reflected up the leading edge of the arc.
       float bowl = arc(uv, motion[0]);
       float bounce = exp(-abs(bowl) / 183.);
-      vec3 color = mix(mist, pearl, .21 + .69 * bounce);
-      color += vec3(7., 2., -2.) * bounce;
-      color -= 9. * smoothstep(.6, 1., uv.x) * (1. - uv.y);
-
-      // Two sheets slipping past one another at the far corner.
-      float ledge = cut(uv, vec2(.875, .227), motion[1].w, motion[1]);
-      float reach = smoothstep(.30, .94, uv.x);
-      vec3 underside = mix(pearl, bone, .35) - 8. * reach;
-      color = relief(color, mix(color, underside, reach), ledge,
-                     (.53 + .41 * motion[1].z) * reach, reach);
-
-      float corner = cut(uv, vec2(.89, .104), motion[2].w, motion[2]);
-      vec3 fold = mix(pearl, mist, .28) - 12. * (1. - smoothstep(0., .24, uv.y));
-      color = relief(color, fold, corner, .65 + .52 * motion[2].z, .69);
-
       // Main sheet. A long, shallow bow keeps the cut from feeling rigid.
       vec2 normal = motion[3].xy;
       vec2 point = (uv - .5) * size;
       float along = dot(point, vec2(normal.y, -normal.x)) / 1672.;
       float edge = dot(point, normal) - motion[3].w - 44. * along * along;
-      float offset = along + .13;
-      float light = exp(-12. * offset * offset);
-      vec3 sheet = pearl + mix(-13., 2., light) * (1. - .65 * uv.y);
-      sheet = mix(sheet, mist, .48 * smoothstep(.55, 1.1, uv.y));
-      sheet += vec3(12., 8., 5.) * exp(-abs(edge) / 42.);
       float sheetLift = .82 + .38 * motion[3].z;
-      color = relief(color, sheet, edge, sheetLift, 1.);
-
-      // The lower-left corner of that plane flares into a narrow second lip.
-      float lip = cut(uv, vec2(.17, .87), -.76, motion[1] * .48);
-      float fade = (1. - smoothstep(.09, .36, uv.x)) * smoothstep(0., 6., -edge);
-      color = relief(color, color, lip, fade * (.51 + .43 * motion[1].y), fade);
-
       float disc = arc(uv, motion[4]);
-      vec3 cap = mix(pearl, bone, .55) - 6. + 10. * exp(-abs(disc) / 80.);
       float discLift = .90 + .54 * motion[4].z;
-      color = relief(color, cap, disc, discLift, .90);
+      vec3 color = vec3(0.);
+      // Opaque sheets completely cover the ones behind them.
+      if (disc > -pixel && bowl > -pixel) {
+        if (edge > -pixel) {
+          color = mix(mist, pearl, .21 + .69 * bounce);
+          color += vec3(7., 2., -2.) * bounce;
+          color -= 9. * smoothstep(.6, 1., uv.x) * (1. - uv.y);
+
+          // Two sheets slipping past one another at the far corner.
+          float ledge = cut(uv, vec2(.875, .227), motion[1].w, motion[1]);
+          float reach = smoothstep(.30, .94, uv.x);
+          vec3 underside = mix(pearl, bone, .35) - 8. * reach;
+          color = relief(color, mix(color, underside, reach), ledge,
+                         (.53 + .41 * motion[1].z) * reach, reach);
+
+          float corner = cut(uv, vec2(.89, .104), motion[2].w, motion[2]);
+          vec3 fold = mix(pearl, mist, .28) - 12. * (1. - smoothstep(0., .24, uv.y));
+          color = relief(color, fold, corner, .65 + .52 * motion[2].z, .69);
+        }
+        float offset = along + .13;
+        float light = exp(-12. * offset * offset);
+        vec3 sheet = pearl + mix(-13., 2., light) * (1. - .65 * uv.y);
+        sheet = mix(sheet, mist, .48 * smoothstep(.55, 1.1, uv.y));
+        sheet += vec3(12., 8., 5.) * exp(-abs(edge) / 42.);
+        color = relief(color, sheet, edge, sheetLift, 1.);
+
+        // The lower-left corner of that plane flares into a narrow second lip.
+        float lip = cut(uv, vec2(.17, .87), -.76, motion[1] * .48);
+        float fade = (1. - smoothstep(.09, .36, uv.x)) * smoothstep(0., 6., -edge);
+        color = relief(color, color, lip, fade * (.51 + .43 * motion[1].y), fade);
+      }
+
+      if (bowl > -pixel) {
+        vec3 cap = mix(pearl, bone, .55) - 6. + 10. * exp(-abs(disc) / 80.);
+        color = relief(color, cap, disc, discLift, .90);
+      }
 
       // The opposite arc presses into the stock. Reflected light grazes its edge.
       vec3 inset = mix(mist, pearl, clamp(1.55 - 1.5 * uv.x, 0., 1.));
@@ -327,6 +311,7 @@ SOFTWARE.
       throw new Error(gl.getProgramInfoLog(program));
     }
     gl.useProgram(program);
+    const backdrop = gl.getUniformLocation(program, "backdrop");
 
     const buffer = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
@@ -348,6 +333,7 @@ SOFTWARE.
         gl.uniform4f(tintA, ...coolTint, Number(settings.palette !== "original"));
         gl.uniform4f(tintB, ...warmTint, settings.contrast / 100);
         gl.viewport(0, 0, w, h);
+        scene.paint(gl, backdrop, settings);
         gl.uniform4f(screen, w, h, Number(isDark()), settings.grain / 100);
       }
       if (refreshScreen || sheetMoves()) gl.uniform4fv(motion, pose);
@@ -439,7 +425,7 @@ SOFTWARE.
     root.style.setProperty("--cut", seamAngle + "rad");
     root.style.setProperty("--cap", between(42, 87) + "%");
     root.style.setProperty("--bowl", between(28, 76) + "%");
-    initialPassState = seeded ? state : undefined;
+    initialPassState = seeded ? scene.state : undefined;
   }
 
   const sheetMoves = () => settings.motion > 0 && settings.drift > 0;
@@ -462,7 +448,7 @@ SOFTWARE.
     // Before playback, the final count alone determines the seeded layout.
     if (dt) initialPassState = undefined;
     else if (initialPassState !== undefined && passes.length !== active) {
-      state = initialPassState;
+      scene.state = initialPassState;
       passes.length = 0;
       shapes.fill(0);
     }
@@ -502,47 +488,10 @@ SOFTWARE.
     }
   }
 
-  let frame;
   let elapsed = 0;
-  let last = 0;
-
-  // Measure delivered frames after throttling. Ignore isolated stalls and allow
-  // normal frame quantization on displays that don't divide evenly into our cap.
-  let frameBudget = 0;
-  let quality = 0,
-    windowMs = 0,
-    samples = 0,
-    healthy = 0;
-  function adjustResolution(ms) {
-    windowMs += Math.min(ms, 150);
-    samples++;
-    if (windowMs < 2000) return false;
-    const average = windowMs / samples;
-    windowMs = samples = 0;
-    healthy = average < 53 ? healthy + 1 : 0;
-    if (average > 60 && quality < 2) quality++;
-    else if (healthy >= 6 && quality > 0) quality--;
-    else return false;
-    healthy = 0;
-    return true;
-  }
-
-  function animate(now) {
-    frame = requestAnimationFrame(animate);
-    // Carry fractional refresh intervals so 30 Hz can deliver 24 fps.
-    const interval = 1000 / 24;
-    const budget = now - last + frameBudget;
-    if (budget < interval - 0.25) return;
-    frameBudget = Math.max(0, Math.min(interval - 0.5, budget - interval));
-    update(Math.min(now - last, 100) / 1000);
-    const resizeFrame = adjustResolution(now - last);
-    last = now;
-    if (resizeFrame) return refresh();
-    draw();
-  }
 
   function refresh() {
-    cancelAnimationFrame(frame);
+    animation.stop();
     if (!draw) {
       root.style.setProperty("--pace", factor(settings.speed));
       root.style.setProperty("--playback", paused || document.hidden ? "paused" : "running");
@@ -553,7 +502,8 @@ SOFTWARE.
     const { clientWidth: w, clientHeight: h } = root;
     if (!w || !h) return;
     // Bound fill rate on high-DPI and ultra-wide displays.
-    const scale = (1 - 0.15 * quality) * Math.min(devicePixelRatio, 2, Math.sqrt(4_000_000 / (w * h)));
+    const scale =
+      (1 - 0.15 * animation.quality) * Math.min(devicePixelRatio, 2, Math.sqrt(4_000_000 / (w * h)));
     const width = Math.max(1, Math.round(w * scale));
     const height = Math.max(1, Math.round(h * scale));
     if (width !== canvas.width || height !== canvas.height) {
@@ -564,9 +514,10 @@ SOFTWARE.
     draw(true);
     const moving = sheetMoves() || hasImpressions();
     if (moving && settings.contrast && !paused && !reduced.matches) {
-      frameBudget = windowMs = samples = healthy = 0;
-      last = performance.now();
-      frame = requestAnimationFrame(animate);
+      animation.start((dt) => {
+        update(dt);
+        draw();
+      });
     }
   }
 
@@ -588,7 +539,7 @@ SOFTWARE.
   canvas.addEventListener("webglcontextlost", (event) => {
     event.preventDefault();
     resize.disconnect();
-    cancelAnimationFrame(frame);
+    animation.stop();
     canvas.remove();
     draw = null;
     refresh();
@@ -598,8 +549,6 @@ SOFTWARE.
     start();
     if (inspected) describe();
   });
-  reduced.addEventListener("change", refresh);
-  document.addEventListener("visibilitychange", refresh);
   function describe() {
     const hidden = draw ? [] : Object.keys(ranges).filter((key) => key !== "speed");
     const controls = { ...ranges, count: { ...ranges.count, max: count || ranges.count.max } };
@@ -660,36 +609,7 @@ SOFTWARE.
   }
   if (initialConfig) configure(initialConfig);
   shuffle();
-  // Each renderer also runs standalone. A pinned embed needs no observers.
-  function followTheme() {
-    if (["light", "dark"].includes(root.dataset.theme)) return;
-    const dark = matchMedia("(prefers-color-scheme: dark)");
-    const parents = [document.body, document.documentElement];
-    function pageTheme() {
-      for (const el of parents) {
-        for (const value of [el.dataset.theme, el.dataset.bsTheme]) {
-          if (value === "light" || value === "dark") return value;
-        }
-        if (el.classList.contains("dark")) return "dark";
-        if (el.classList.contains("light")) return "light";
-      }
-      const scheme = getComputedStyle(root).colorScheme.replace(/^only | only$/g, "");
-      return scheme === "light" || scheme === "dark" ? scheme : dark.matches ? "dark" : "light";
-    }
-    function syncTheme() {
-      const next = pageTheme();
-      if (root.dataset.theme === next) return;
-      root.dataset.theme = next;
-      refresh();
-    }
-    root.dataset.theme = pageTheme();
-    if (inGallery) return;
-    const observer = new MutationObserver(syncTheme);
-    for (const el of parents)
-      observer.observe(el, { attributeFilter: ["data-theme", "data-bs-theme", "class", "style"] });
-    dark.addEventListener("change", syncTheme);
-  }
-  followTheme();
+  scene.mount({ resize });
   start();
   if (!draw) refresh();
 })();

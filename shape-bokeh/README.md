@@ -52,7 +52,7 @@ Set **Drift rate** to zero for single sliders. Raise it again to restore your bo
 
 ## Embed
 
-Choose **Export → Copy code** for a pinned jsDelivr embed. To self-host, put the `shape-bokeh` folder beside your page and paste this inside `<body>`.
+Choose **Export → Copy code** for a pinned jsDelivr embed. To self-host, copy `background.js` and the `shape-bokeh` folder beside your page and paste this inside `<body>`.
 
 ```html
 <link rel="stylesheet" href="./shape-bokeh/shape-bokeh.css" />
@@ -61,9 +61,12 @@ Choose **Export → Copy code** for a pinned jsDelivr embed. To self-host, put t
   aria-hidden="true"
   data-config='{"speed":[15,45],"scale":[40,125],"blur":[45,95],"count":18}'
 ></div>
+<script defer src="./background.js"></script>
 <script defer src="./shape-bokeh/shape-bokeh.js"></script>
 ```
 
 **Pause** freezes the scene (`"paused":true`). **Reload** changes the arrangement. **Reset** restores defaults.
 
 Omit `data-config` for defaults. The theme follows the app or system unless you lock `theme` to `"light"` or `"dark"`.
+
+Set `backgroundLight` and `backgroundDark` to six-digit hex colours. Enable **Background blur** to include `blur.css`. Toggle `data-wallpaper-blur` on the host to blur the wallpaper behind a dialog.

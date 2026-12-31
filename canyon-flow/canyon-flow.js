@@ -25,27 +25,8 @@ SOFTWARE.
   const host = document.querySelector(".canyon-flow");
   if (!host) return;
 
-  const query = new URLSearchParams(location.search);
-  const inGallery = parent !== window && query.has("preview");
-  let initialConfig;
-  if (host.dataset.config) {
-    try {
-      initialConfig = JSON.parse(host.dataset.config);
-    } catch (error) {
-      console.warn("Invalid Canyon Flow configuration.", error);
-    }
-  }
-  const startSeed = inGallery && query.has("seed") ? Number(query.get("seed")) : initialConfig?.seed;
-  const seeded = Number.isInteger(startSeed) && startSeed >= 0 && startSeed <= 0xffffffff;
-  let state = startSeed;
-  // Mulberry32 keeps a repeatable stream local to this standalone renderer.
-  function unitRandom() {
-    if (!seeded) return Math.random();
-    state = (state + 0x6d2b79f5) | 0;
-    let n = Math.imul(state ^ (state >>> 15), state | 1);
-    n ^= n + Math.imul(n ^ (n >>> 7), n | 61);
-    return ((n ^ (n >>> 14)) >>> 0) / 4294967296;
-  }
+  const scene = DynamicBackgrounds.create(host, refresh, "#ffffff", "#02050c");
+  const { inGallery, initialConfig, unitRandom, animation, reduced, rgb } = scene;
 
   const palettes = {
     original: "Original",
@@ -77,10 +58,10 @@ SOFTWARE.
   };
   const custom = { palette: ["custom"] };
   const ranges = {
+    ...scene.fields,
     palette: { label: "Palette", options: palettes, ramps, value: "estuary" },
     low: { label: "Valleys", type: "color", value: "#153269", when: custom },
     high: { label: "Peaks", type: "color", value: "#ffbd69", when: custom },
-    contrast: { label: "Contrast", min: 0, max: 200, step: 5, value: 100, unit: "%" },
     colour: { legacy: true, label: "Legacy colour", min: 0, max: 400, step: 5, value: 100, unit: "%" },
     speed: { label: "Speed", min: 0, max: 300, step: 5, value: 75, unit: "%" },
     drift: { label: "Drift rate", min: 0, max: 500, step: 5, value: 100, unit: "%" },
@@ -94,23 +75,15 @@ SOFTWARE.
   const settings = Object.fromEntries(fields.map(([key, range]) => [key, range.value]));
   function ramp() {
     if (settings.palette !== "custom") return ramps[settings.palette];
-    const rgb = (hex) =>
-      hex
-        .slice(1)
-        .match(/../g)
-        .map((pair) => parseInt(pair, 16) / 255);
     const a = rgb(settings.low),
       b = rgb(settings.high);
     return [0, 0.25, 0.5, 0.75, 1].flatMap((t) => a.map((v, i) => v + (b[i] - v) * t));
   }
 
-  const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   const canvas = document.createElement("canvas");
   canvas.setAttribute("aria-hidden", "true");
   const gl = canvas.getContext("webgl", { antialias: false, depth: false, stencil: false, alpha: false });
   let draw,
-    frame,
-    last,
     inspected = false;
   let paused = inGallery; // Wait for the gallery’s first configuration before advancing.
   let seed, time, driftTime;
@@ -123,6 +96,7 @@ SOFTWARE.
     precision highp float;
     uniform vec2 resolution, seed;
     uniform vec4 terrain;
+    uniform vec4 backdrop;
     uniform vec4 ink;
     uniform vec3 stops[5];
     uniform vec2 clocks;
@@ -133,11 +107,36 @@ SOFTWARE.
       return fract((v.x + v.y) * v.z);
     }
 
-    float noise(vec2 p) {
+    vec4 corners(vec2 p) {
+      return vec4(hash(p), hash(p+vec2(1,0)), hash(p+vec2(0,1)), hash(p+1.));
+    }
+
+    #ifdef LATTICE
+    uniform highp sampler2D lattice;
+    uniform bool setup;
+    uniform vec2 cells[9];
+
+    // One 128px tile per octave. Zoomed-out views can extend beyond a tile.
+    vec4 sampleCorners(vec2 p, vec2 center, float tile) {
+      vec2 local = p - center + 64.5;
+      if (any(greaterThan(abs(local-64.),vec2(64.)))) return corners(p);
+      vec2 origin = vec2(mod(tile,3.),floor(tile/3.));
+      return texture2D(lattice, (origin * 128. + local) / 384.);
+    }
+    #define NOISE(p, n) noise(p, cells[n], float(n))
+    #else
+    #define NOISE(p, n) noise(p, vec2(0.), 0.)
+    #endif
+
+    float noise(vec2 p, vec2 center, float tile) {
       vec2 i = floor(p), f = fract(p);
       f = f*f*f*(f*(f*6.-15.)+10.);
-      return mix(mix(hash(i), hash(i+vec2(1,0)), f.x),
-                 mix(hash(i+vec2(0,1)), hash(i+1.), f.x), f.y) - .5;
+      #ifdef LATTICE
+      vec4 h = sampleCorners(i, center, tile);
+      #else
+      vec4 h = corners(i);
+      #endif
+      return mix(mix(h.x,h.y,f.x),mix(h.z,h.w,f.x),f.y) - .5;
     }
 
     vec3 palette(float h) {
@@ -145,25 +144,36 @@ SOFTWARE.
       color = mix(color,stops[2],clamp(h*4.-1.,0.,1.));
       color = mix(color,stops[3],clamp(h*4.-2.,0.,1.));
       color = mix(color,stops[4],clamp(h*4.-3.,0.,1.));
+      if (backdrop.w > .5) return mix(backdrop.rgb, color, mix(.22 + .42*h, .84, ink.y));
       return mix(color * (.22 + .42*h) + vec3(.008,.018,.048), .84*color+.16, ink.y);
     }
 
     void main() {
+      #ifdef LATTICE
+      if (setup) {
+        vec2 at = gl_FragCoord.xy;
+        float tile = dot(floor(at / 128.),vec2(1.,3.));
+        vec2 cell = cells[0];
+        for (int i = 1; i < 9; i++) if (float(i) == tile) cell = cells[i];
+        gl_FragColor = corners(cell + floor(mod(at,128.)) - 64.);
+        return;
+      }
+      #endif
       vec2 p = (gl_FragCoord.xy - .5*resolution) * (3.6 / sqrt(resolution.x*resolution.y)) / terrain.x + seed;
       float time = clocks.x, driftTime = clocks.y;
       mat2 turn = mat2(.8,.6,-.6,.8);
       if (terrain.z > 0.) {
         // Two currents bend the height field. Opposing octave drift splits and joins islands.
-        vec2 flow = vec2(noise(p*.79 + vec2(driftTime,.37*driftTime)),
-                         noise(turn*p*.83 + vec2(-.43*driftTime,driftTime) + 5.4));
-        p += terrain.z * (.85*flow + .16*vec2(noise(p*2.3+flow+driftTime),noise(p*2.1-flow-driftTime)));
+        vec2 flow = vec2(NOISE(p*.79 + vec2(driftTime,.37*driftTime), 0),
+                         NOISE(turn*p*.83 + vec2(-.43*driftTime,driftTime) + 5.4, 1));
+        p += terrain.z * (.85*flow + .16*vec2(NOISE(p*2.3+flow+driftTime, 2),NOISE(p*2.1-flow-driftTime, 3)));
       }
-      float h = noise(p + vec2(-.46*time,.31*time));
+      float h = NOISE(p + vec2(-.46*time,.31*time), 4);
       p = 2.06*turn*p;
-      h += .48*noise(p + .63*time);
+      h += .48*NOISE(p + .63*time, 5);
       p = 2.09*turn*p;
-      h += .235*noise(p - .51*time);
-      if (terrain.z > 0.) h += terrain.z * (.105*noise(turn*p*2.08+time) + .042*noise(p*4.31-time));
+      h += .235*NOISE(p - .51*time, 6);
+      if (terrain.z > 0.) h += terrain.z * (.105*NOISE(turn*p*2.08+time, 7) + .042*NOISE(p*4.31-time, 8));
       float level = clamp(.5 + h*.83,.001,.999)*terrain.y;
       float band = floor(level);
       float f = fract(level);
@@ -189,6 +199,33 @@ SOFTWARE.
     }
   `;
 
+  function createLattice() {
+    // Keep the analytic shader on devices without room for nine extra tile centers.
+    if (
+      gl.getParameter(gl.MAX_FRAGMENT_UNIFORM_VECTORS) < 21 ||
+      !gl.getExtension("OES_texture_float") ||
+      !gl.getExtension("WEBGL_color_buffer_float")
+    )
+      return;
+    const texture = gl.createTexture();
+    const buffer = gl.createFramebuffer();
+    if (texture && buffer) {
+      gl.bindTexture(gl.TEXTURE_2D, texture);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 384, 384, 0, gl.RGBA, gl.FLOAT, null);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, buffer);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texture, 0);
+      const ready = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      if (ready) return { texture, buffer };
+    }
+    gl.deleteFramebuffer(buffer);
+    gl.deleteTexture(texture);
+  }
+
   function renderer() {
     const program = gl.createProgram();
     function attach(type, code) {
@@ -199,15 +236,19 @@ SOFTWARE.
       gl.deleteShader(shader);
     }
     attach(gl.VERTEX_SHADER, "attribute vec2 p;void main(){gl_Position=vec4(p,0,1);}");
+    const lattice = createLattice();
     const derivatives = gl.getExtension("OES_standard_derivatives");
     const header = derivatives ? "#extension GL_OES_standard_derivatives : enable\n" : "";
     attach(
       gl.FRAGMENT_SHADER,
-      header + fragment.replace("PIXEL_WIDTH", derivatives ? "fwidth(level)" : ".05")
+      header +
+        (lattice ? "#define LATTICE\n" : "") +
+        fragment.replace("PIXEL_WIDTH", derivatives ? "fwidth(level)" : ".05")
     );
     gl.linkProgram(program);
     if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program));
     gl.useProgram(program);
+    const backdrop = gl.getUniformLocation(program, "backdrop");
     gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
     const p = gl.getAttribLocation(program, "p");
@@ -219,6 +260,53 @@ SOFTWARE.
     const ink = gl.getUniformLocation(program, "ink");
     const origin = gl.getUniformLocation(program, "seed");
     const clocks = gl.getUniformLocation(program, "clocks");
+    const cells = gl.getUniformLocation(program, "cells[0]");
+    const setup = gl.getUniformLocation(program, "setup");
+    let cachedSeed, cachedTime, cachedDrift;
+    function fillLattice() {
+      // Approximate the centre of each octave. Only the integer hash values are cached.
+      const [x, y] = seed;
+      const u = 0.8 * x - 0.6 * y,
+        v = 0.6 * x + 0.8 * y;
+      const a = (u * 0.8 - v * 0.6) * 2.06 * 2.09,
+        b = (u * 0.6 + v * 0.8) * 2.06 * 2.09;
+      const d = driftTime,
+        t = time;
+      const centers = [
+        x * 0.79 + d,
+        y * 0.79 + 0.37 * d,
+        0.83 * u - 0.43 * d + 5.4,
+        0.83 * v + d + 5.4,
+        x * 2.3 + d,
+        y * 2.3 + d,
+        x * 2.1 - d,
+        y * 2.1 - d,
+        x - 0.46 * t,
+        y + 0.31 * t,
+        u * 2.06 + 0.63 * t,
+        v * 2.06 + 0.63 * t,
+        a - 0.51 * t,
+        b - 0.51 * t,
+        (a * 0.8 - b * 0.6) * 2.08 + t,
+        (a * 0.6 + b * 0.8) * 2.08 + t,
+        a * 4.31 - t,
+        b * 4.31 - t,
+      ];
+      gl.uniform2fv(cells, centers.map(Math.floor));
+      gl.uniform1i(setup, 1);
+      gl.bindTexture(gl.TEXTURE_2D, null);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, lattice.buffer);
+      gl.viewport(0, 0, 384, 384);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.bindTexture(gl.TEXTURE_2D, lattice.texture);
+      gl.uniform1i(setup, 0);
+      gl.viewport(0, 0, canvas.width, canvas.height);
+      cachedSeed = seed;
+      cachedTime = time;
+      cachedDrift = driftTime;
+    }
+
     return (dt, day) => {
       if (day !== undefined) {
         const { width, height } = canvas;
@@ -233,59 +321,28 @@ SOFTWARE.
           settings.lines / 100
         );
         gl.uniform3fv(stops, ramp());
+        scene.paint(gl, backdrop, settings);
         gl.uniform4f(ink, settings.colour / 100, Number(day), settings.relief / 100, settings.contrast / 100);
       }
       const step = dt * settings.speed * 0.00048;
       time += step;
       driftTime += (step * settings.drift) / 100;
+      if (lattice && (seed !== cachedSeed || time - cachedTime > 4 || driftTime - cachedDrift > 4))
+        fillLattice();
       gl.uniform2f(clocks, time, driftTime);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     };
   }
 
-  // Measure delivered frames after throttling. Ignore isolated stalls and allow
-  // normal frame quantization on displays that don't divide evenly into our cap.
-  let frameBudget = 0;
-  let quality = 0,
-    windowMs = 0,
-    samples = 0,
-    healthy = 0;
-  function adjustResolution(ms) {
-    windowMs += Math.min(ms, 150);
-    samples++;
-    if (windowMs < 2000) return false;
-    const average = windowMs / samples;
-    windowMs = samples = 0;
-    healthy = average < 53 ? healthy + 1 : 0;
-    if (average > 68 && quality < 2) quality++;
-    else if (healthy >= 6 && quality > 0) quality--;
-    else return false;
-    healthy = 0;
-    return true;
-  }
-
-  function animate(now) {
-    frame = requestAnimationFrame(animate);
-    // Carry fractional refresh intervals so 30 Hz can deliver 24 fps.
-    const interval = 1000 / 24;
-    const budget = now - last + frameBudget;
-    if (budget < interval - 0.25) return;
-    frameBudget = Math.max(0, Math.min(interval - 0.5, budget - interval));
-    const dt = Math.min(100, now - last) / 1000;
-    const resizeFrame = adjustResolution(now - last);
-    last = now;
-    if (resizeFrame) return refresh();
-    draw(dt);
-  }
-
   function refresh() {
-    cancelAnimationFrame(frame);
+    animation.stop();
     if (document.hidden) return;
     const light = host.dataset.theme === "light";
     canvas.hidden = !draw;
     if (!draw) return;
     const scale =
-      (1 - 0.15 * quality) * Math.min(devicePixelRatio, 1.5, Math.sqrt(4000000 / (innerWidth * innerHeight)));
+      (1 - 0.15 * animation.quality) *
+      Math.min(devicePixelRatio, 1.5, Math.sqrt(4000000 / (innerWidth * innerHeight)));
     const w = Math.max(1, Math.floor(innerWidth * scale)),
       h = Math.max(1, Math.floor(innerHeight * scale));
     if (canvas.width !== w || canvas.height !== h) {
@@ -294,9 +351,7 @@ SOFTWARE.
     }
     draw(0, light);
     if (!paused && settings.speed && settings.contrast && !reduced.matches) {
-      frameBudget = windowMs = samples = healthy = 0;
-      last = performance.now();
-      frame = requestAnimationFrame(animate);
+      animation.start(draw);
     }
   }
 
@@ -359,38 +414,6 @@ SOFTWARE.
     start();
   });
   canvas.addEventListener("webglcontextrestored", start);
-  addEventListener("resize", refresh);
-  document.addEventListener("visibilitychange", refresh);
-  reduced.addEventListener("change", refresh);
-  // Each renderer also runs standalone. A pinned embed needs no observers.
-  function followTheme() {
-    if (["light", "dark"].includes(host.dataset.theme)) return;
-    const dark = matchMedia("(prefers-color-scheme: dark)");
-    const parents = [document.body, document.documentElement];
-    function pageTheme() {
-      for (const el of parents) {
-        for (const value of [el.dataset.theme, el.dataset.bsTheme]) {
-          if (value === "light" || value === "dark") return value;
-        }
-        if (el.classList.contains("dark")) return "dark";
-        if (el.classList.contains("light")) return "light";
-      }
-      const scheme = getComputedStyle(host).colorScheme.replace(/^only | only$/g, "");
-      return scheme === "light" || scheme === "dark" ? scheme : dark.matches ? "dark" : "light";
-    }
-    function syncTheme() {
-      const next = pageTheme();
-      if (host.dataset.theme === next) return;
-      host.dataset.theme = next;
-      refresh();
-    }
-    host.dataset.theme = pageTheme();
-    if (inGallery) return;
-    const observer = new MutationObserver(syncTheme);
-    for (const el of parents)
-      observer.observe(el, { attributeFilter: ["data-theme", "data-bs-theme", "class", "style"] });
-    dark.addEventListener("change", syncTheme);
-  }
-  followTheme();
+  scene.mount();
   start();
 })();

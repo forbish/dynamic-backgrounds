@@ -22,6 +22,33 @@ test("zero drift freezes focus while lights move and scale edits still apply", a
   await frame.waitForFunction((expected) => Math.abs(firstLight()[2] - expected) < 0.00001, 2 * radius);
 });
 
+test("Bokeh uses a smaller lighting buffer only for soft circles", async (t) => {
+  const page = await open(t);
+  await page.addInitScript(() => {
+    const gl = WebGLRenderingContext.prototype;
+    const draw = gl.drawArrays;
+    let width;
+    gl.drawArrays = function (...args) {
+      draw.apply(this, args);
+      if (this.getParameter(this.FRAMEBUFFER_BINDING)) width = this.getParameter(this.VIEWPORT)[2];
+      else {
+        window.lightRatio = (width || this.drawingBufferWidth) / this.drawingBufferWidth;
+        width = 0;
+      }
+    };
+  });
+  await visit(page, "shape-bokeh?seed=123&paused=1");
+  const frame = page.frames().at(-1);
+  const ratio = (target) => frame.waitForFunction((n) => window.lightRatio === n, target);
+  await ratio(0.5);
+  await page.fill("#control-starburst", "25");
+  await ratio(1);
+  await page.fill("#control-starburst", "0");
+  await ratio(0.5);
+  await page.selectOption("#control-aperture", "star");
+  await ratio(1);
+});
+
 test("Shape Bokeh grain changes the rendered texture on a paused scene", async (t) => {
   const page = await open(t);
   await page.addInitScript(() => {

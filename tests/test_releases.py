@@ -106,6 +106,16 @@ class ReleaseTests(unittest.TestCase):
         )
         self.assertEqual(self.changes(), ["preview/v1.1.0", "shape-field/v1.0.1"])
 
+    def test_shared_runtime_requires_all_owners(self):
+        for name in package.COMPONENTS:
+            self.write(
+                name, self.previous.replace("## [1", "## [1.0.1]\n- Share\n## [1")
+            )
+        self.assertCountEqual(
+            self.changes("background.js"),
+            [f"{name}/v1.0.1" for name in package.COMPONENTS],
+        )
+
     def test_gallery_only_release(self):
         with self.assertRaisesRegex(ValueError, "preview requires"):
             self.changes("preview.js")
@@ -166,7 +176,10 @@ class ReleaseTests(unittest.TestCase):
             package.site(site, catalog, tags)
         html = (site / "index.html").read_text(encoding="utf8")
         self.assertEqual(html.count(f"@{commit}/"), len(package.RENDERERS))
-        self.assertEqual(check.call_count, len(package.RENDERERS) + len(package.STYLED))
+        self.assertEqual(
+            check.call_count,
+            len(package.RENDERERS) * (1 + len(package.SHARED)) + len(package.STYLED),
+        )
         for call in check.call_args_list:
             url, data = call.args
             self.assertEqual(

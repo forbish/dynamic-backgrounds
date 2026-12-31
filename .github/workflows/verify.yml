@@ -14,7 +14,17 @@ on:
         type: choice
         default: pages
         options:
-          [pages, bootstrap, shape-field, shape-canvas, shape-bokeh, canyon-flow, kaleidoscope, preview]
+          [
+            pages,
+            bootstrap,
+            shape-field,
+            shape-canvas,
+            shape-bokeh,
+            canyon-flow,
+            gradient-ribbons,
+            kaleidoscope,
+            preview,
+          ]
 
 permissions:
   contents: read
@@ -157,6 +167,7 @@ jobs:
     needs: [verify, release]
     outputs:
       catalog: ${{ steps.catalog.outputs.digest }}
+      checks: ${{ steps.site.outputs.checks }}
     if: >-
       always() && !cancelled() && needs.verify.result == 'success' &&
       (needs.release.result == 'success' || needs.verify.outputs.tags == '') &&
@@ -183,11 +194,15 @@ jobs:
             | sort > "$RUNNER_TEMP/releases"
           echo "digest=$(sha256sum "$RUNNER_TEMP/releases" | cut -d ' ' -f 1)" >> "$GITHUB_OUTPUT"
       - name: Stage the gallery and verify jsDelivr pins
+        id: site
+        shell: bash
         env:
           RELEASED: ${{ needs.verify.outputs.tags || '[]' }}
         run: |
           python3 scripts/package.py site "$RUNNER_TEMP/site" \
-            --published "$RUNNER_TEMP/releases" --required "$RELEASED"
+            --published "$RUNNER_TEMP/releases" --required "$RELEASED" \
+            --checks "$RUNNER_TEMP/checks.json"
+          echo "checks=$(<"$RUNNER_TEMP/checks.json")" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
           path: ${{ runner.temp }}/site
@@ -213,9 +228,55 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           STAGED: ${{ needs.stage.outputs.catalog }}
           CURRENT: ${{ steps.catalog.outputs.digest }}
+          CHECKS: ${{ needs.stage.outputs.checks }}
         run: |
           test -n "$STAGED"
           test "$STAGED" = "$CURRENT"
+          test -n "$CHECKS"
+          python3 -I -c 'import json, os; json.loads(os.environ["CHECKS"])["https://forbish.github.io/dynamic-backgrounds/"]'
           test "$(gh api "repos/$GITHUB_REPOSITORY/commits/refs%2Fheads%2Fmain" --jq .sha)" = "$GITHUB_SHA"
       - uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
         id: deployment
+      # Keep the deployment lock through readback. Only data crosses from stage.
+      - name: Verify the public gallery and its pinned exports
+        timeout-minutes: 3
+        env:
+          CHECKS: ${{ needs.stage.outputs.checks }}
+          PAGE_URL: ${{ steps.deployment.outputs.page_url }}
+        shell: python3 -I {0}
+        run: |
+          import hashlib, json, os, time
+          from contextlib import closing
+          from http.client import HTTPException, HTTPSConnection
+
+          gallery = "https://forbish.github.io/dynamic-backgrounds/"
+          if os.environ["PAGE_URL"].rstrip("/") + "/" != gallery:
+              raise SystemExit("Unexpected Pages deployment URL")
+
+          def verify(url, size, digest, types):
+              host, path = url.removeprefix("https://").split("/", 1)
+              with closing(HTTPSConnection(host, timeout=10)) as client:
+                  client.request("GET", "/" + path)
+                  with client.getresponse() as response:
+                      if response.status != 200:
+                          raise ValueError(f"HTTP {response.status}")
+                      if response.headers.get_content_type() not in types:
+                          raise ValueError("unexpected MIME type")
+                      body = response.read(size + 1)
+                      if len(body) != size or hashlib.sha256(body).hexdigest() != digest:
+                          raise ValueError("bytes differ from staging")
+
+          origins = (gallery, "https://cdn.jsdelivr.net/gh/forbish/dynamic-backgrounds@")
+          for url, (size, digest, types) in json.loads(os.environ["CHECKS"]).items():
+              if not url.startswith(origins) or size <= 0:
+                  raise SystemExit("Invalid delivery check")
+              for delay in (0, 5, 15):
+                  time.sleep(delay)
+                  try:
+                      verify(url, size, digest, types)
+                      break
+                  except (HTTPException, OSError, ValueError) as error:
+                      reason = str(error)
+              else:
+                  raise SystemExit(f"{url} failed verification: {reason}")
+              print(f"Verified {url}")

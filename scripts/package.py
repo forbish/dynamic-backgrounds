@@ -11,7 +11,13 @@ from urllib.request import HTTPRedirectHandler, build_opener
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 ROOT = Path(__file__).resolve().parents[1]
-STYLED = ("shape-field", "shape-canvas", "shape-bokeh", "canyon-flow")
+STYLED = (
+    "shape-field",
+    "shape-canvas",
+    "shape-bokeh",
+    "canyon-flow",
+    "gradient-ribbons",
+)
 RENDERERS = (*STYLED, "kaleidoscope")
 COMPONENTS = (*RENDERERS, "preview")
 RUNTIME = {
@@ -19,10 +25,19 @@ RUNTIME = {
     for name in STYLED
 }
 RUNTIME["kaleidoscope"] = ["kaleidoscope/index.html", "kaleidoscope/kaleidoscope.js"]
-GALLERY_FILES = ["index.html", "preview.js", "preview.css", "assets/favicon.png"]
+SHARED = ["background.js", "blur.css"]
+GALLERY_FILES = [
+    *SHARED,
+    "index.html",
+    "preview.js",
+    "preview.css",
+    "assets/favicon.png",
+]
 RUNTIME["preview"] = GALLERY_FILES + [
     path for files in RUNTIME.values() for path in files
 ]
+for renderer in RENDERERS:
+    RUNTIME[renderer].extend(SHARED)
 NUMBER = r"(?:0|[1-9][0-9]*)"
 VERSION = re.compile(rf"{NUMBER}\.{NUMBER}\.{NUMBER}")
 
@@ -79,9 +94,13 @@ def files(component):
 
 def check():
     notice = (ROOT / "LICENSE").read_text(encoding="utf-8").strip()
-    for name in RENDERERS:
-        if notice not in (ROOT / name / f"{name}.js").read_text(encoding="utf-8"):
-            raise ValueError(f"Missing or stale MIT notice in {name}")
+    for path in RUNTIME["preview"]:
+        if (
+            path.endswith(".js")
+            and path != "preview.js"
+            and notice not in (ROOT / path).read_text(encoding="utf-8")
+        ):
+            raise ValueError(f"Missing or stale MIT notice in {path}")
     for component in COMPONENTS:
         version, _ = metadata(component)
         for path in files(component):
@@ -131,7 +150,14 @@ def verify_tag(tag, *, allow_new=False):
             raise ValueError(f"{tag} precedes existing tag {existing}")
 
 
+PAGES = "https://forbish.github.io/dynamic-backgrounds/"
 CDN_PREFIX = "https://cdn.jsdelivr.net/gh/forbish/dynamic-backgrounds@"
+MEDIA_TYPES = {
+    ".html": ("text/html",),
+    ".png": ("image/png",),
+    ".css": ("text/css",),
+    ".js": ("text/javascript", "application/javascript"),
+}
 
 
 class NoRedirect(HTTPRedirectHandler):
@@ -144,13 +170,11 @@ cdn_opener = build_opener(NoRedirect)
 
 def check_cdn(url, expected):
     """Check what browsers will receive, including MIME under nosniff."""
-    allowed = (
-        {"text/css"}
-        if url.endswith(".css")
-        else {"text/javascript", "application/javascript"}
-    )
     if not url.startswith(CDN_PREFIX):
         raise ValueError("Unexpected CDN origin")
+    if not url.endswith((".js", ".css")):
+        raise ValueError("Expected a renderer script or stylesheet")
+    allowed = MEDIA_TYPES[Path(url).suffix]
     with cdn_opener.open(url, timeout=10) as response:
         if response.status != 200 or response.headers.get_content_type() not in allowed:
             raise ValueError(f"Unexpected CDN response for {url}")
@@ -174,6 +198,10 @@ def release_cdn(output, name, version):
     return base
 
 
+def versioned(path, digest):
+    return f"{path}?v={digest[:12]}"
+
+
 def site(output, published=None, required=()):
     output.mkdir(parents=True, exist_ok=False)
     for path in RUNTIME["preview"]:
@@ -183,13 +211,19 @@ def site(output, published=None, required=()):
     # Keep the controls and renderer schemas in sync across cached Pages deployments.
     for index in output.rglob("index.html"):
         html = index.read_text(encoding="utf8")
-        for asset in index.parent.iterdir():
-            if asset.suffix in (".js", ".css"):
-                stamp = hashlib.sha256(asset.read_bytes()).hexdigest()[:12]
-                html = html.replace(f'"{asset.name}"', f'"{asset.name}?v={stamp}"')
+        component = "preview" if index.parent == output else index.parent.name
+        paths = GALLERY_FILES if component == "preview" else RUNTIME[component]
+        for path in paths:
+            if path.endswith((".js", ".css")):
+                digest = hashlib.sha256((output / path).read_bytes()).hexdigest()
+                name = (
+                    "../" + path
+                    if component != "preview" and path in SHARED
+                    else Path(path).name
+                )
+                html = html.replace(f'"{name}"', f'"{versioned(name, digest)}"')
         index.write_text(html, encoding="utf8")
-    if published:
-        pin_releases(output, published, required)
+    return pin_releases(output, published, required) if published else {}
 
 
 def pin_releases(output, catalog, required):
@@ -203,11 +237,13 @@ def pin_releases(output, catalog, required):
         raise ValueError(f"Stable release catalog is missing: {sorted(missing)}")
     index = output / "index.html"
     html = index.read_text(encoding="utf-8")
+    pins = {}
     for name in RENDERERS:
         version, _ = metadata(name)
         if f"{name}/v{version}" not in tags:
             continue
         base = release_cdn(output, name, version)
+        pins[name] = base
         marker = f'<option value="{name}"'
         if html.count(marker) != 1:
             raise ValueError(f"Missing or ambiguous option for {name}")
@@ -215,6 +251,28 @@ def pin_releases(output, catalog, required):
             marker, f'{marker} data-release="v{version}" data-cdn="{base}"'
         )
     index.write_text(html, encoding="utf-8")
+    return pins
+
+
+def delivery_checks(output, pins):
+    """Fingerprint the staged bytes at the URLs used by the gallery and its exports."""
+    checks = {}
+    for path in RUNTIME["preview"]:
+        data = (output / path).read_bytes()
+        digest = hashlib.sha256(data).hexdigest()
+        expected = (len(data), digest, MEDIA_TYPES[Path(path).suffix])
+        if path == "index.html":
+            checks[PAGES] = expected
+        elif path.endswith("/index.html"):
+            checks[PAGES + path + "?preview"] = expected
+        else:
+            checks[PAGES + path] = expected
+        if path.endswith((".js", ".css")):
+            checks[PAGES + versioned(path, digest)] = expected
+            for name, base in pins.items():
+                if path in RUNTIME[name]:
+                    checks[base + path] = expected
+    return checks
 
 
 def release(tag, output, *, require_clean=True):
@@ -245,6 +303,9 @@ if __name__ == "__main__":
     pages = actions.add_parser("site")
     pages.add_argument("output", type=Path)
     pages.add_argument(
+        "--checks", type=Path, help="Write expected public responses outside the site"
+    )
+    pages.add_argument(
         "--published",
         type=Path,
         metavar="CATALOG",
@@ -269,7 +330,12 @@ if __name__ == "__main__":
     if args.action == "site":
         if args.required and not args.published:
             parser.error("--required needs --published")
-        site(args.output, args.published, args.required)
+        if args.checks and args.checks.resolve().is_relative_to(args.output.resolve()):
+            parser.error("--checks must be outside the Pages site")
+        pins = site(args.output, args.published, args.required)
+        if args.checks:
+            with args.checks.open("x", encoding="utf-8") as stream:
+                json.dump(delivery_checks(args.output, pins), stream)
     elif args.action == "release":
         if args.verify_tag:
             verify_tag(args.tag)

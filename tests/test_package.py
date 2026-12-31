@@ -1,4 +1,5 @@
 import hashlib
+import posixpath
 import re
 import tempfile
 import unittest
@@ -34,7 +35,20 @@ class DistributionTests(unittest.TestCase):
             for url in links:
                 if "://" not in url and not url.startswith("#"):
                     path = re.split(r"[?#]", url)[0]
-                    self.assertIn((Path(doc).parent / path).as_posix(), names, doc)
+                    self.assertIn(
+                        posixpath.normpath((Path(doc).parent / path).as_posix()),
+                        names,
+                        doc,
+                    )
+
+    def test_gallery_uses_one_intact_preset(self):
+        css = (package.ROOT / "preview.css").read_bytes()
+        header, bundle = css.split(b"@layer glasskit-preset {\n")
+        upstream, _ = bundle.split(b"}\n\n/* Dynamic Backgrounds gallery */")
+        digest = hashlib.sha256(upstream).hexdigest().encode()
+        self.assertIn(b"package/dist/glasskit-preset.css SHA-256: " + digest, header)
+        self.assertEqual(css.count(b"/* GlassKitPreset\n"), 1)
+        self.assertNotIn(b"@import ", css)
 
     def test_pages_contains_only_the_runtime(self):
         package.site(self.site)
@@ -42,6 +56,11 @@ class DistributionTests(unittest.TestCase):
         self.assertEqual(paths, set(package.RUNTIME["preview"]))
         self.assertIn("index.html", paths)
         self.assertIn("assets/favicon.png", paths)
+        for name in package.RENDERERS:
+            index = (self.site / name / "index.html").read_text(encoding="utf-8")
+            for file in package.SHARED:
+                digest = hashlib.sha256((self.site / file).read_bytes()).hexdigest()
+                self.assertIn("../" + package.versioned(file, digest), index)
         self.assertEqual(
             {p.split("/")[0] for p in paths if "/" in p}, {"assets", *package.RENDERERS}
         )
@@ -65,6 +84,10 @@ class DistributionTests(unittest.TestCase):
                     self.assertEqual(
                         bundle.read("LICENSE"), (package.ROOT / "LICENSE").read_bytes()
                     )
+                    for path in package.SHARED:
+                        self.assertEqual(
+                            bundle.read(path), (package.ROOT / path).read_bytes()
+                        )
                     self.assert_local_links(bundle)
                     self.assertNotIn("kaleidoscope/glassmorphism.js", names)
                     if name == "preview":
@@ -76,7 +99,8 @@ class DistributionTests(unittest.TestCase):
                     else:
                         self.assertTrue(
                             all(
-                                p == "LICENSE" or p.startswith(name + "/")
+                                p in ("LICENSE", *package.SHARED)
+                                or p.startswith(name + "/")
                                 for p in names
                             )
                         )
@@ -104,9 +128,10 @@ class DistributionTests(unittest.TestCase):
                 commit + "\n",
                 (package.ROOT / "shape-field/shape-field.js").read_bytes(),
                 (package.ROOT / "shape-field/shape-field.css").read_bytes(),
+                *((package.ROOT / file).read_bytes() for file in package.SHARED),
             ],
         ) as git, patch.object(package, "check_cdn") as check:
-            package.site(self.site, published=catalog)
+            pins = package.site(self.site, published=catalog)
         self.assertEqual(self.site_files(), set(package.RUNTIME["preview"]))
         index = (self.site / "index.html").read_text(encoding="utf-8")
         self.assertEqual(index.count("data-release="), 1)
@@ -116,12 +141,46 @@ class DistributionTests(unittest.TestCase):
         )
         self.assertEqual(
             [call.args[0] for call in check.call_args_list],
-            [base + "shape-field/shape-field." + ext for ext in ("js", "css")],
+            [base + "shape-field/shape-field." + ext for ext in ("js", "css")]
+            + [base + file for file in package.SHARED],
         )
         self.assertEqual(
             git.call_args_list[0].args[0][-1],
             f"refs/tags/shape-field/v{version}^{{commit}}",
         )
+        checks = package.delivery_checks(self.site, pins)
+        self.assertEqual(
+            {url for url in checks if url.startswith(package.CDN_PREFIX)},
+            {call.args[0] for call in check.call_args_list},
+        )
+        self.assertEqual(
+            checks[package.PAGES][1],
+            hashlib.sha256((self.site / "index.html").read_bytes()).hexdigest(),
+        )
+        for path in ("shape-field/shape-field.js", "shape-field/shape-field.css"):
+            self.assertEqual(checks[base + path], checks[package.PAGES + path])
+
+    def test_pages_checks_cover_the_gallery_frames_and_offline_export_sources(self):
+        pins = package.site(self.site)
+        checks = package.delivery_checks(self.site, pins)
+        mime = {
+            ".html": "text/html",
+            ".css": "text/css",
+            ".js": "text/javascript",
+            ".png": "image/png",
+        }
+        for path in package.RUNTIME["preview"]:
+            data = (self.site / path).read_bytes()
+            digest = hashlib.sha256(data).hexdigest()
+            relative = path if path != "index.html" else ""
+            if relative.endswith("/index.html"):
+                relative += "?preview"
+            url = package.PAGES + relative
+            self.assertEqual(checks[url][:2], (len(data), digest))
+            self.assertIn(mime[Path(path).suffix], checks[url][2])
+            if path.endswith((".js", ".css")):
+                self.assertEqual(checks[f"{url}?v={digest[:12]}"], checks[url])
+        self.assertTrue(all(url.startswith(package.PAGES) for url in checks))
 
     def test_missing_new_release_blocks_staging(self):
         catalog = self.root / "releases"
@@ -143,6 +202,8 @@ class DistributionTests(unittest.TestCase):
         with patch.object(package.cdn_opener, "open") as fetch:
             with self.assertRaisesRegex(ValueError, "Unexpected CDN origin"):
                 package.check_cdn("https://example.invalid/file.js", b"source")
+            with self.assertRaisesRegex(ValueError, "renderer"):
+                package.check_cdn(package.CDN_PREFIX + "a" * 40 + "/file.html", b"page")
             fetch.assert_not_called()
 
     def test_cdn_refuses_redirects(self):

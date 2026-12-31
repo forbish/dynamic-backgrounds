@@ -1,6 +1,6 @@
 # Releases
 
-Each background has its own version and changelog. The [root changelog](CHANGELOG.md) covers only the gallery (`preview/`). A background-only change refreshes Pages without bumping the gallery version.
+Each background has its own version and changelog. The [root changelog](CHANGELOG.md) covers only the gallery (`preview/`). A background-only change refreshes Pages without bumping the gallery version. Changes to `background.js` or `blur.css` require a version for every renderer and the gallery.
 
 ## In a pull request
 
@@ -16,11 +16,13 @@ Use patch for fixes, minor for features and major for breaking changes. Docs, te
 
 ## How CI selects releases
 
-**verify** uses the base commit’s planner in `.github/scripts/` and `.github/release-components.json`. Ownership changes need a separate migration. After merge, CI publishes each selected tag (such as `shape-field/v1.0.1`), ZIP and checksum.
+**verify** uses the base commit’s planner in `.github/scripts/` and `.github/release-components.json`. Register a new background and its packaging paths in a separate, reviewed migration without publishing. Once the gallery supports it, run **Verify and deliver** for that component on the tested `main` commit to publish its first version. After merge, CI publishes each selected tag (such as `shape-field/v1.0.1`), ZIP and checksum.
 
 Pages hosts only the current gallery. Staging requires every release from this run to appear in the stable catalog. For each published background, the gallery, tagged files and jsDelivr responses must match byte for byte. Staging also checks MIME types. Unpublished backgrounds use relative paths.
 
-If CDN propagation delays staging, rerun the failed jobs after the assets are available. The previous site stays live.
+If CDN propagation delays staging, the previous site stays live. Rerun the failed jobs once the assets are available.
+
+After deployment, CI checks the public gallery, renderer frames, download sources and pinned jsDelivr URLs against the staged bytes and MIME types. It retries briefly while caches update. A failure here flags a site that may already be live. Check the reported URL before retrying. This check cannot roll back Pages or change a release.
 
 **Retry** the original run at the same commit. In **Verify and deliver**, choose a component to retry it on current `main`, or **pages** to redeploy. Existing tags must match the tested commit.
 
@@ -32,7 +34,7 @@ If CDN propagation delays staging, rerun the failed jobs after the assets are av
 3. Install Dynamic Backgrounds Publisher only here with Contents write. Restrict the `release-tag` environment to `main`. Set variable `RELEASE_TAG_APP_CLIENT_ID` and secret `RELEASE_TAG_APP_PRIVATE_KEY`.
 4. Protect `<component>/v*` for every key in `.github/release-components.json`. Allow only the Publisher to bypass creation. Allow no bypass for updates or deletion. Enable immutable releases, private vulnerability reporting, secret scanning and push protection where available.
 5. Set Pages to GitHub Actions, restrict `github-pages` to `main` and set `PAGES_ENABLED=true`.
-6. Run **Verify and deliver → bootstrap** once on protected `main`. Confirm all six 1.0.0 releases and all five jsDelivr exports. Set the repository website to the [gallery](https://forbish.github.io/dynamic-backgrounds/), then set `AUTO_RELEASES_ENABLED=true`.
+6. Run **Verify and deliver → bootstrap** once on protected `main`. Confirm each component has a 1.0.0 release and test the jsDelivr export for every background. Set the repository website to the [gallery](https://forbish.github.io/dynamic-backgrounds/), then set `AUTO_RELEASES_ENABLED=true`.
 
 </details>
 

@@ -25,27 +25,8 @@ SOFTWARE.
   const host = document.querySelector(".shape-bokeh");
   if (!host) return;
 
-  const query = new URLSearchParams(location.search);
-  const inGallery = parent !== window && query.has("preview");
-  let initialConfig;
-  if (host.dataset.config) {
-    try {
-      initialConfig = JSON.parse(host.dataset.config);
-    } catch (error) {
-      console.warn("Invalid Shape Bokeh configuration.", error);
-    }
-  }
-  const startSeed = inGallery && query.has("seed") ? Number(query.get("seed")) : initialConfig?.seed;
-  const seeded = Number.isInteger(startSeed) && startSeed >= 0 && startSeed <= 0xffffffff;
-  let state = startSeed;
-  // Mulberry32 keeps a repeatable stream local to this standalone renderer.
-  function unitRandom() {
-    if (!seeded) return Math.random();
-    state = (state + 0x6d2b79f5) | 0;
-    let n = Math.imul(state ^ (state >>> 15), state | 1);
-    n ^= n + Math.imul(n ^ (n >>> 7), n | 61);
-    return ((n ^ (n >>> 14)) >>> 0) / 4294967296;
-  }
+  const scene = DynamicBackgrounds.create(host, refresh);
+  const { inGallery, initialConfig, unitRandom, animation, reduced, rgb } = scene;
 
   const blades = {
     triangle: 3,
@@ -103,6 +84,7 @@ SOFTWARE.
     rose: [0.22, 0.09, 0.29, 0.5, 0.17, 0.42, 0.81, 0.36, 0.53, 0.99, 0.66, 0.64, 1, 0.91, 0.78],
   };
   const ranges = {
+    ...scene.fields,
     palette: { label: "Palette", options: palettes, ramps, value: "original" },
     low: { label: "Colour A", type: "color", value: "#597bad", when: { palette: ["custom"] } },
     high: { label: "Colour B", type: "color", value: "#ffac75", when: { palette: ["custom"] } },
@@ -131,7 +113,6 @@ SOFTWARE.
     blur: { label: "Softness", min: 0, max: 100, step: 1, value: [10, 85], unit: "%" },
     count: { label: "Lights", min: 1, max: 48, step: 1, value: 32 },
     glow: { label: "Glow", min: 0, max: 200, step: 5, value: 100, unit: "%" },
-    contrast: { label: "Contrast", min: 0, max: 200, step: 5, value: 100, unit: "%" },
     colour: {
       legacy: true,
       when: { palette: ["paper"] },
@@ -144,24 +125,16 @@ SOFTWARE.
     },
     grain: { label: "Grain", min: 0, max: 200, step: 5, value: 70, unit: "%" },
   };
-  const rgb = (hex) =>
-    hex
-      .slice(1)
-      .match(/../g)
-      .map((pair) => parseInt(pair, 16) / 255);
   ranges.palette.ramps = {
     original: [...rgb(ranges.low.value), ...rgb(ranges.high.value)],
     ...ramps,
   };
   const fields = Object.entries(ranges);
   const settings = Object.fromEntries(fields.map(([key, range]) => [key, range.value]));
-  const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   const canvas = document.createElement("canvas");
   canvas.setAttribute("aria-hidden", "true");
   const gl = canvas.getContext("webgl", { antialias: false, depth: false, stencil: false, alpha: false });
   let draw,
-    frame,
-    last,
     inspected = false;
   let paused = inGallery; // Wait for the gallery’s first configuration before advancing.
   const lights = [];
@@ -220,6 +193,8 @@ SOFTWARE.
     uniform vec2 resolution;
     uniform vec4 lights[${ranges.count.max}];
     uniform int count;
+    uniform sampler2D layer;
+    uniform int stage; // 0 direct, 1 soft lights, 2 full-resolution finish
     uniform vec4 tintA, tintB;
     uniform vec3 stops[5];
     vec3 paletteAt(float t) {
@@ -229,6 +204,7 @@ SOFTWARE.
       c = mix(c, stops[3], clamp(4.*t-2., 0., 1.));
       return mix(c, stops[4], clamp(4.*t-3., 0., 1.));
     }
+    uniform vec4 backdrop;
     uniform vec4 style;
     uniform vec3 lens;
     uniform vec3 star;
@@ -279,14 +255,15 @@ SOFTWARE.
       return 1. + sign(h.x - h.y) * sqrt(min(dot(edge,edge), dot(notch,notch))) / .6;
     }
 
-    void main() {
-      vec2 uv = gl_FragCoord.xy / resolution;
+    vec3 illuminate(vec2 uv, vec3 pearl) {
       vec2 aspect = resolution / sqrt(resolution.x * resolution.y);
       float day = style.x;
-      // Shape Field's paper stock, lit from the upper left.
-      vec3 pearl = mix(vec3(35.,39.,47.), vec3(239.,234.,231.), day) / 255.;
       vec3 bone = mix(vec3(53.,50.,53.), vec3(244.,235.,227.), day) / 255.;
       vec3 mist = mix(vec3(23.,31.,43.), vec3(209.,213.,221.), day) / 255.;
+      if (backdrop.w > .5) {
+        mist = mix(pearl, mist, .2);
+        bone = mix(pearl, bone, .2);
+      }
       vec3 col = mix(mist, pearl, .78 * wash(uv - vec2(.62,.42)));
       col = mix(col, bone, wash(uv - vec2(.12,.85)));
       col = mix(col, mist, .72 * wash(uv - vec2(.9,.2)));
@@ -344,7 +321,20 @@ SOFTWARE.
         }
       }
       float luma = dot(col, vec3(.299,.587,.114));
-      col = mix(vec3(luma), col, min(style.z, 1.8));
+      return mix(vec3(luma), col, min(style.z, 1.8));
+    }
+
+    void main() {
+      vec2 view = stage == 1 ? ceil(resolution * .5) : resolution;
+      vec2 uv = gl_FragCoord.xy / view;
+      vec3 pearl = backdrop.rgb;
+      vec3 col;
+      if (stage == 2) col = texture2D(layer,uv).rgb;
+      else col = illuminate(uv,pearl);
+      if (stage == 1) {
+        gl_FragColor = vec4(col,1.);
+        return;
+      }
       if (style.w > 0.) {
         vec3 seed = fract(gl_FragCoord.xyx * vec3(.1031,.103,.0973));
         seed += dot(seed, seed.yzx + 33.33);
@@ -371,6 +361,7 @@ SOFTWARE.
     gl.linkProgram(program);
     if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program));
     gl.useProgram(program);
+    const backdrop = gl.getUniformLocation(program, "backdrop");
     gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
     const p = gl.getAttribLocation(program, "p");
@@ -401,6 +392,7 @@ SOFTWARE.
       gl.uniform4f(tintB, ...rgb(original ? ranges.high.value : settings.high), settings.contrast / 100);
       const colour =
         settings.palette === "spectrum" ? 4 : settings.palette === "paper" ? settings.colour / 100 : 1;
+      scene.paint(gl, backdrop, settings);
       gl.uniform4f(style, Number(day), settings.glow / 100, colour, settings.grain / 100);
     }
 
@@ -425,7 +417,44 @@ SOFTWARE.
       }
     }
 
-    let active = false;
+    const stage = gl.getUniformLocation(program, "stage");
+    const texture = gl.createTexture();
+    const buffer = gl.createFramebuffer();
+    let lightWidth, lightHeight, complete;
+    function softLights(width, height) {
+      // Keep small or sharply defined lights and all starbursts at native resolution.
+      if (
+        !texture ||
+        !buffer ||
+        settings.aperture !== "circle" ||
+        settings.starburst ||
+        settings.count < 8 ||
+        settings.blur[0] < 10 ||
+        settings.scale[0] < 30 ||
+        settings.contrast > 100 ||
+        settings.glow > 100 ||
+        // A resolution cut must never switch the lights back to the more expensive path.
+        Math.min(innerWidth, innerHeight) * devicePixelRatio <= 360
+      )
+        return false;
+      const w = Math.ceil(width / 2),
+        h = Math.ceil(height / 2);
+      if (lightWidth === w && lightHeight === h) return complete;
+      lightWidth = w;
+      lightHeight = h;
+      gl.bindTexture(gl.TEXTURE_2D, texture);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, buffer);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texture, 0);
+      complete = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      return complete;
+    }
+
+    let active, soft;
     return (dt, day) => {
       if (day !== undefined) {
         const { width, height } = canvas;
@@ -435,58 +464,37 @@ SOFTWARE.
         setLens();
         active = visibleLights();
         gl.uniform1i(count, active ? settings.count : 0);
+        soft = active && softLights(width, height);
+        if (!soft) gl.uniform1i(stage, 0);
       }
       if (active) {
         position(dt);
         gl.uniform4fv(points, lightData);
       }
+      if (soft) {
+        gl.bindTexture(gl.TEXTURE_2D, null);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, buffer);
+        gl.viewport(0, 0, lightWidth, lightHeight);
+        gl.uniform1i(stage, 1);
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+        gl.bindTexture(gl.TEXTURE_2D, texture);
+        gl.viewport(0, 0, canvas.width, canvas.height);
+        gl.uniform1i(stage, 2);
+      }
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     };
   }
 
-  // Measure delivered frames after throttling. Ignore isolated stalls and allow
-  // normal frame quantization on displays that don't divide evenly into our cap.
-  let frameBudget = 0;
-  let quality = 0,
-    windowMs = 0,
-    samples = 0,
-    healthy = 0;
-  function adjustResolution(ms) {
-    windowMs += Math.min(ms, 150);
-    samples++;
-    if (windowMs < 2000) return false;
-    const average = windowMs / samples;
-    windowMs = samples = 0;
-    healthy = average < 53 ? healthy + 1 : 0;
-    if (average > 68 && quality < 2) quality++;
-    else if (healthy >= 6 && quality > 0) quality--;
-    else return false;
-    healthy = 0;
-    return true;
-  }
-
-  function animate(now) {
-    frame = requestAnimationFrame(animate);
-    // Carry fractional refresh intervals so 30 Hz can deliver 24 fps.
-    const interval = 1000 / 24;
-    const budget = now - last + frameBudget;
-    if (budget < interval - 0.25) return;
-    frameBudget = Math.max(0, Math.min(interval - 0.5, budget - interval));
-    const dt = Math.min(100, now - last) / 1000;
-    const resizeFrame = adjustResolution(now - last);
-    last = now;
-    if (resizeFrame) return refresh();
-    draw(dt);
-  }
-
   function refresh() {
-    cancelAnimationFrame(frame);
+    animation.stop();
     if (document.hidden) return;
     const light = host.dataset.theme === "light";
     canvas.hidden = !draw;
     if (!draw) return;
     const scale =
-      (1 - 0.15 * quality) * Math.min(devicePixelRatio, 1.5, Math.sqrt(4000000 / (innerWidth * innerHeight)));
+      (1 - 0.15 * animation.quality) *
+      Math.min(devicePixelRatio, 1.5, Math.sqrt(4000000 / (innerWidth * innerHeight)));
     const w = Math.max(1, Math.floor(innerWidth * scale)),
       h = Math.max(1, Math.floor(innerHeight * scale));
     if (canvas.width !== w || canvas.height !== h) {
@@ -495,9 +503,7 @@ SOFTWARE.
     }
     draw(0, light);
     if (visibleLights() && !paused && !reduced.matches) {
-      frameBudget = windowMs = samples = healthy = 0;
-      last = performance.now();
-      frame = requestAnimationFrame(animate);
+      animation.start(draw);
     }
   }
 
@@ -591,38 +597,6 @@ SOFTWARE.
     start();
   });
   canvas.addEventListener("webglcontextrestored", start);
-  addEventListener("resize", refresh);
-  document.addEventListener("visibilitychange", refresh);
-  reduced.addEventListener("change", refresh);
-  // Each renderer also runs standalone. A pinned embed needs no observers.
-  function followTheme() {
-    if (["light", "dark"].includes(host.dataset.theme)) return;
-    const dark = matchMedia("(prefers-color-scheme: dark)");
-    const parents = [document.body, document.documentElement];
-    function pageTheme() {
-      for (const el of parents) {
-        for (const value of [el.dataset.theme, el.dataset.bsTheme]) {
-          if (value === "light" || value === "dark") return value;
-        }
-        if (el.classList.contains("dark")) return "dark";
-        if (el.classList.contains("light")) return "light";
-      }
-      const scheme = getComputedStyle(host).colorScheme.replace(/^only | only$/g, "");
-      return scheme === "light" || scheme === "dark" ? scheme : dark.matches ? "dark" : "light";
-    }
-    function syncTheme() {
-      const next = pageTheme();
-      if (host.dataset.theme === next) return;
-      host.dataset.theme = next;
-      refresh();
-    }
-    host.dataset.theme = pageTheme();
-    if (inGallery) return;
-    const observer = new MutationObserver(syncTheme);
-    for (const el of parents)
-      observer.observe(el, { attributeFilter: ["data-theme", "data-bs-theme", "class", "style"] });
-    dark.addEventListener("change", syncTheme);
-  }
-  followTheme();
+  scene.mount();
   start();
 })();

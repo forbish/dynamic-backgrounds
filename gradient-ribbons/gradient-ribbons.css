@@ -1,0 +1,21 @@
+.gradient-ribbons {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: -1;
+  background: linear-gradient(135deg, #fff1df, #f2c6e8, #acbafa, #91dce9);
+  --night: linear-gradient(135deg, #19102e, #483178, #23345e);
+}
+.gradient-ribbons[data-theme="dark"] {
+  background: var(--night);
+}
+@media (prefers-color-scheme: dark) {
+  .gradient-ribbons:not([data-theme="light"]) {
+    background: var(--night);
+  }
+}
+.gradient-ribbons canvas:not([hidden]) {
+  display: block;
+  width: 100%;
+  height: 100%;
+}

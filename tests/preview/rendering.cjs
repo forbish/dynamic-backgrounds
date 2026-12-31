@@ -2,40 +2,66 @@ const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const { gallery, open, visit, url, renderers } = require("./fixture.cjs");
 
-test("slow frames lower resolution in bounds and sustained recovery restores it", async (t) => {
+test("a single ribbon stays visible through every twist at minimum thickness", async (t) => {
+  const page = await gallery(
+    t,
+    "gradient-ribbons?seed=1&theme=dark&count=1&thickness=5&twist=300&entry=-65&exit=65&waves=0&amplitude=0&palette=custom&low=%23ffffff&high=%23ffffff"
+  );
+  assert.equal(await page.inputValue("#control-thickness-min"), "25");
+  assert.equal(await page.inputValue("#control-twist"), "160");
+  assert.equal(await page.inputValue("#control-entry"), "-65");
+  assert.equal(await page.inputValue("#control-exit"), "65");
+  const frame = page.frames().at(-1);
+  await frame.waitForFunction(() => {
+    const gl = document.querySelector("canvas").getContext("webgl");
+    const program = gl.getParameter(gl.CURRENT_PROGRAM);
+    return gl.getUniform(program, gl.getUniformLocation(program, "count")) === 1;
+  });
+  const { narrowest, mirrorError } = await frame.evaluate(() => {
+    const gl = document.querySelector("canvas").getContext("webgl");
+    const { width, height } = gl.canvas;
+    const pixels = new Uint8Array(width * height * 4);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.readPixels(0, 0, width, height, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+    const columns = new Uint16Array(width);
+    for (let i = 0; i < pixels.length; i += 4) {
+      if (pixels[i] > 115) columns[(i / 4) % width]++;
+    }
+    function midpoint(x) {
+      let sum = 0;
+      for (let y = 0; y < height; y++) {
+        if (pixels[(y * width + x) * 4] > 115) sum += y + 0.5;
+      }
+      return sum / columns[x];
+    }
+    return {
+      narrowest: Math.min(...columns),
+      mirrorError: Math.abs(midpoint(0) + midpoint(width - 1) - height),
+    };
+  });
+  assert.ok(narrowest >= 3, "a twist collapsed to " + narrowest + " pixels");
+  assert.ok(mirrorError <= 2, "ribbon endpoints missed by " + mirrorError + " pixels");
+});
+
+test("missing optional WebGL buffers keep drawing with the direct paths", async (t) => {
   const page = await open(t, { reducedMotion: "no-preference" });
   await page.addInitScript(() => {
-    let now = 0,
-      next;
-    performance.now = () => now;
-    window.requestAnimationFrame = (fn) => {
-      next = fn;
-      return 1;
+    const gl = WebGLRenderingContext.prototype;
+    gl.checkFramebufferStatus = function () {
+      return this.FRAMEBUFFER_UNSUPPORTED;
     };
-    window.cancelAnimationFrame = () => {
-      next = null;
+    const draw = gl.drawArrays;
+    window.draws = 0;
+    gl.drawArrays = function (...args) {
+      draw.apply(this, args);
+      if (!this.getParameter(this.FRAMEBUFFER_BINDING)) window.draws++;
     };
-    // Exercise real animation scheduling without rendering thousands of GPU passes.
-    WebGLRenderingContext.prototype.drawArrays = () => {};
-    window.tick = (count, ms) => {
-      for (let i = 0; i < count; i++) next((now += ms));
-      return document.querySelector("canvas").width;
-    };
-    window.ready = () => !!next;
   });
-  for (const name of renderers) {
-    await page.goto(url() + name + "/index.html");
-    await page.waitForFunction(() => window.ready(), null, { polling: 25 });
-    const widths = await page.evaluate(
-      (ms) => [tick(1, 100), tick(19, 100), tick(60, 100), tick(12000 / ms, ms), tick(12000 / ms, ms)],
-      name === "kaleidoscope" ? 20 : 50
-    );
-    assert.deepEqual(widths, [800, 680, 560, 680, 800], name);
-    const full = await page.evaluate(() => {
-      const width = document.querySelector("canvas").width;
-      return tick(180, 1000 / 30) === width;
-    });
-    assert.ok(full, name + " should keep full resolution at 30 Hz");
+  for (const name of ["canyon-flow", "shape-canvas", "shape-bokeh"]) {
+    await page.goto(url(name + "/index.html"));
+    await page.waitForFunction(() => window.draws >= 4);
+    const error = await page.evaluate(() => document.querySelector("canvas").getContext("webgl").getError());
+    assert.equal(error, 0, name);
   }
 });
 
@@ -48,6 +74,7 @@ test("standalone wallpapers follow media-driven CSS themes without an attribute 
       html { color-scheme: light }
       @media (prefers-color-scheme: dark) { html { color-scheme: dark } }
     </style><div class="${name}"></div>`);
+    await page.addScriptTag({ url: url("background.js") });
     await page.addScriptTag({ url: url() + name + "/" + name + ".js" });
     for (const colorScheme of ["light", "dark", "light"]) {
       await page.emulateMedia({ colorScheme });
@@ -254,6 +281,7 @@ test("host theme precedence and explicit embed locks survive live changes", asyn
     await page.setContent(
       `<html class="light"><body data-bs-theme="dark"><div class="${name}"></div></body></html>`
     );
+    await page.addScriptTag({ url: url("background.js") });
     await page.addScriptTag({ url: url(`${name}/${name}.js`) });
     const theme = (mode) => page.waitForSelector(`.${name}[data-theme="${mode}"]`, { state: "attached" });
     await theme("dark");
@@ -263,6 +291,7 @@ test("host theme precedence and explicit embed locks survive live changes", asyn
     await theme("dark");
     await page.goto(url("/embed.html"));
     await page.setContent(`<div class="${name}" data-config='{"theme":"light"}'></div>`);
+    await page.addScriptTag({ url: url("background.js") });
     await page.addScriptTag({ url: url(`${name}/${name}.js`) });
     await page.evaluate(() => (document.body.dataset.theme = "dark"));
     await page.emulateMedia({ colorScheme: "dark" });

@@ -7,7 +7,7 @@
 ![Language: CSS](https://img.shields.io/badge/language-CSS-663399?logo=css&logoColor=white)
 ![Language: JavaScript](https://img.shields.io/badge/language-JavaScript-F7DF1E?logo=javascript&logoColor=white)
 
-Five parametric WebGL website backgrounds, built with pure CSS and vanilla JavaScript. All five support light and dark themes and reduced motion, with no runtime dependencies.
+A collection of parametric WebGL website backgrounds built with pure CSS and vanilla JavaScript. Each supports light and dark themes and reduced motion, with no runtime dependencies.
 
 **[Open configurator](https://forbish.github.io/dynamic-backgrounds/)**
 
@@ -16,7 +16,7 @@ Five parametric WebGL website backgrounds, built with pure CSS and vanilla JavaS
 1. Open a preview, then adjust the colours, shapes and motion.
 2. Choose **Export → Copy code** and paste it inside `<body>`. Keep the page background transparent.
 
-**Use jsDelivr** pins the CSS and JavaScript to the matching release commit. For self-hosting, untick it and copy the background folder beside your page. **Save HTML** embeds the gallery’s own files for offline use.
+**Use jsDelivr** pins the CSS and JavaScript to the matching release commit. For self-hosting, untick it and copy `background.js`, the background folder and any linked `blur.css` beside your page. **Save HTML** embeds the gallery’s own files for offline use.
 
 <details>
 <summary>Controls, sharing and themes</summary>
@@ -24,7 +24,10 @@ Five parametric WebGL website backgrounds, built with pure CSS and vanilla JavaS
 - Diamonds show live values. A dot marks a changed setting. Double-click a slider to reset it.
 - **Reload** generates a new arrangement with the same settings.
 - **Export → Copy link** shares your settings. Tick **Keep starting arrangement** to repeat the starting layout.
+- Animations start at 60 fps, adapt from 24 to 240 fps and pause in hidden tabs. Exports do the same.
 - Embeds follow your app’s theme, then the system. Set `data-theme="light"` or `"dark"` on `<html>` or `<body>` to choose a theme.
+- Set the light and dark background colours separately from the palette.
+- Enable **Background blur** to set the radius (0.25 to 24 px, initially 12 px) and include `blur.css` in exports. Remove `data-wallpaper-blur` from the wallpaper div to start sharp. For dialogs or errors, use `wallpaper.toggleAttribute("data-wallpaper-blur", dialog.open || hasError)`. The foreground stays sharp and clickable.
 
 </details>
 
@@ -50,10 +53,14 @@ Five parametric WebGL website backgrounds, built with pure CSS and vanilla JavaS
 
 [![Flowing contours in light and dark](assets/canyon-flow.jpg)](https://forbish.github.io/dynamic-backgrounds/#canyon-flow)
 
+### [Gradient Ribbons](https://forbish.github.io/dynamic-backgrounds/#gradient-ribbons)
+
+[![Twisting ribbons in light and dark](assets/gradient-ribbons.jpg)](https://forbish.github.io/dynamic-backgrounds/#gradient-ribbons)
+
 <details>
 <summary>Changelogs</summary>
 
-[Gallery](CHANGELOG.md) · [Shape Canvas](shape-canvas/CHANGELOG.md) · [Shape Field](shape-field/CHANGELOG.md) · [Shape Bokeh](shape-bokeh/CHANGELOG.md) · [Kaleidoscope](kaleidoscope/CHANGELOG.md) · [Canyon Flow](canyon-flow/CHANGELOG.md)
+[Gallery](CHANGELOG.md) · [Shape Canvas](shape-canvas/CHANGELOG.md) · [Shape Field](shape-field/CHANGELOG.md) · [Shape Bokeh](shape-bokeh/CHANGELOG.md) · [Kaleidoscope](kaleidoscope/CHANGELOG.md) · [Canyon Flow](canyon-flow/CHANGELOG.md) · [Gradient Ribbons](gradient-ribbons/CHANGELOG.md)
 
 </details>
 

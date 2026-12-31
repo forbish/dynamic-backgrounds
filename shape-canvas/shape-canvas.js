@@ -25,29 +25,9 @@ SOFTWARE.
   const paper = document.querySelector(".shape-canvas");
   if (!paper) return;
 
-  const query = new URLSearchParams(location.search);
-  const inGallery = parent !== window && query.has("preview");
-  let initialConfig;
-  if (paper.dataset.config) {
-    try {
-      initialConfig = JSON.parse(paper.dataset.config);
-    } catch (error) {
-      console.warn("Invalid Shape Canvas configuration.", error);
-    }
-  }
-  const startSeed = inGallery && query.has("seed") ? Number(query.get("seed")) : initialConfig?.seed;
-  const seeded = Number.isInteger(startSeed) && startSeed >= 0 && startSeed <= 0xffffffff;
-  let state = startSeed;
-  // Mulberry32 keeps a repeatable stream local to this standalone renderer.
-  function unitRandom() {
-    if (!seeded) return Math.random();
-    state = (state + 0x6d2b79f5) | 0;
-    let n = Math.imul(state ^ (state >>> 15), state | 1);
-    n ^= n + Math.imul(n ^ (n >>> 7), n | 61);
-    return ((n ^ (n >>> 14)) >>> 0) / 4294967296;
-  }
+  const scene = DynamicBackgrounds.create(paper, refresh);
+  const { inGallery, initialConfig, unitRandom, seeded, query, animation, reduced, rgb } = scene;
 
-  const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   const random = (a, b) => a + unitRandom() * (b - a);
   const defaultCurved =
     paper.dataset.style === "contours" ||
@@ -94,6 +74,7 @@ SOFTWARE.
   const originalPreview = [209, 213, 221, 239, 234, 231, 244, 235, 227].map((n) => n / 255);
   const darkPreview = [23, 31, 43, 35, 39, 47, 53, 50, 53].map((n) => n / 255);
   const ranges = {
+    ...scene.fields,
     palette: {
       label: "Palette",
       options: palettes,
@@ -103,7 +84,6 @@ SOFTWARE.
     },
     low: { label: "Cool tint", type: "color", value: "#597bad", when: { palette: ["custom"] } },
     high: { label: "Warm tint", type: "color", value: "#ffac75", when: { palette: ["custom"] } },
-    contrast: { label: "Contrast", min: 0, max: 200, step: 5, value: 100, unit: "%" },
     tension: { label: "Tension", min: 1, max: 300, step: 1, value: [1, 40], unit: "%" },
     depth: { label: "Depth", min: 0, max: 400, step: 5, value: [0, 400], unit: "%" },
     feather: { label: "Feather", min: 0, max: 100, step: 1, value: [20, 65], unit: "%" },
@@ -116,11 +96,6 @@ SOFTWARE.
     wide: { label: "Wide folds", min: 0, max: extended ? 12 : 6, step: 1, value: 6 },
   };
   const sampleRange = ([low, high], t) => low + (high - low) * t;
-  const rgb = (hex) =>
-    hex
-      .slice(1)
-      .match(/../g)
-      .map((pair) => parseInt(pair, 16) / 255);
   function paperTints() {
     const stops = ramps[settings.palette];
     return stops ? [stops.slice(0, 3), stops.slice(-3)] : [rgb(settings.low), rgb(settings.high)];
@@ -420,14 +395,15 @@ SOFTWARE.
     });
   }
 
-  function positionMarks() {
+  function positionLight() {
     const u = smooth(progress);
     light[0] = width * (from.x + (to.x - from.x) * u);
     light[1] = height * (from.y + (to.y - from.y) * u);
     light[2] = from.z + (to.z - from.z) * u;
     strength = from.strength + (to.strength - from.strength) * u;
-    if (draw !== drawCSS && settings.depth[1] === 0) return;
+  }
 
+  function positionMarks() {
     marks.forEach((m, i) => {
       const t = m.age - m.peak;
       const phase = t < 0 ? m.age / m.peak : (1 - m.age) / (1 - m.peak);
@@ -621,6 +597,7 @@ SOFTWARE.
     common +
     `
     uniform sampler2D source;
+    uniform vec4 backdrop;
     uniform vec3 lamp;
     uniform vec4 tintA, tintB;
     uniform float dark;
@@ -646,6 +623,7 @@ SOFTWARE.
         bone = mix(115. + 134. * tintB.rgb, 12. + 86. * tintB.rgb, night);
         pearl = mix(mist, bone, .5);
       }
+      if (backdrop.w > .5) pearl = backdrop.rgb * 255.;
       base = pearl;
       if (colour == 0.) return pearl;
       vec2 at = p / sheet + .32 * normal.xy;
@@ -775,11 +753,33 @@ SOFTWARE.
       read: target(),
       write: target(),
     }));
+    if (levels.some((level) => !level.read || !level.write)) return drawCSS;
     const fine = levels[0];
+    // Interpolate decoded heights between solves. Packed bytes cannot be averaged independently.
+    let lastSurface = target(),
+      phase = 0,
+      steps;
+    const blend = program(
+      common +
+        `
+      uniform sampler2D source, older;
+      uniform float fraction;
+      void main() {
+        float a = unpackHeight(texture2D(older,uv).ba);
+        float b = unpackHeight(texture2D(source,uv).ba);
+        gl_FragColor = packHeight(mix(a,b,fraction)).xyxy;
+      }
+    `
+    );
 
     function target() {
       const texture = gl.createTexture();
       const buffer = gl.createFramebuffer();
+      if (!texture || !buffer) {
+        gl.deleteTexture(texture);
+        gl.deleteFramebuffer(buffer);
+        return null;
+      }
       gl.bindTexture(gl.TEXTURE_2D, texture);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
@@ -790,9 +790,17 @@ SOFTWARE.
       return { texture, buffer };
     }
 
+    function allocate({ texture }, { w, h }) {
+      gl.bindTexture(gl.TEXTURE_2D, texture);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+    }
+
     function resize() {
       const block = 2 ** (levels.length - 1);
-      pitch = Math.max(1.8 / (1 - 0.15 * quality), (Math.max(width, height) + 240) / (gridLimit - block));
+      pitch = Math.max(
+        1.8 / (1 - 0.15 * animation.quality),
+        (Math.max(width, height) + 240) / (gridLimit - block)
+      );
       const cells = (size) => block * Math.ceil((size + 240) / (pitch * block));
       const w = cells(width),
         h = cells(height);
@@ -800,11 +808,20 @@ SOFTWARE.
       levels.forEach((level, index) => {
         level.w = w >> index;
         level.h = h >> index;
-        for (const { texture } of [level.read, level.write]) {
-          gl.bindTexture(gl.TEXTURE_2D, texture);
-          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, level.w, level.h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
-        }
+        allocate(level.read, level);
+        allocate(level.write, level);
       });
+      // Without a history buffer, keep the lower solve rate and light the latest surface.
+      if (lastSurface) {
+        allocate(lastSurface, fine);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, lastSurface.buffer);
+        if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) {
+          gl.deleteTexture(lastSurface.texture);
+          gl.deleteFramebuffer(lastSurface.buffer);
+          lastSurface = null;
+        }
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      }
       return true;
     }
 
@@ -821,6 +838,7 @@ SOFTWARE.
     }
 
     function solveSurface() {
+      positionMarks();
       gl.viewport(0, 0, fine.w, fine.h);
       gl.useProgram(contactPass.id);
       gl.uniform4fv(contactPass.placement, positions);
@@ -881,25 +899,58 @@ SOFTWARE.
       gl.uniform1f(shade.pitch, flat ? 0 : pitch * 2);
       gl.uniform4f(shade.tintA, ...coolTint, Number(settings.palette !== "original"));
       gl.uniform4f(shade.tintB, ...warmTint, settings.contrast / 100);
+      scene.paint(gl, shade.backdrop, settings);
       gl.uniform1f(shade.dark, Number(paper.dataset.theme === "dark"));
       return resized;
     }
 
+    function surface(relight) {
+      // A resize or settings change needs an immediate, unblended result.
+      if (relight !== undefined) {
+        const resized = configureSurface();
+        phase = 0;
+        if (!flat && (resized || !relight)) solveSurface();
+        return fine.read;
+      }
+      if (flat) return fine.read;
+      if (!phase) {
+        // Keep each blend the same length even if the frame cap changes mid-solve.
+        steps = animation.fps >= 60 ? animation.fps / 20 : 2;
+        if (lastSurface) {
+          const spare = lastSurface;
+          lastSurface = fine.read;
+          fine.read = spare;
+        }
+        solveSurface();
+      }
+      phase = (phase + 1) % steps;
+      if (!phase || !lastSurface) return fine.read;
+
+      gl.useProgram(blend.id);
+      gl.activeTexture(gl.TEXTURE1);
+      gl.bindTexture(gl.TEXTURE_2D, lastSurface.texture);
+      gl.activeTexture(gl.TEXTURE0);
+      gl.uniform1i(blend.older, 1);
+      gl.uniform1f(blend.fraction, phase / steps);
+      gl.viewport(0, 0, fine.w, fine.h);
+      render(fine.write.buffer, fine.read);
+      return fine.write;
+    }
+
     return (relight) => {
-      // Animation calls draw() directly. Only refresh supplies a relight flag.
-      const resized = relight !== undefined && configureSurface();
-      if (!flat && (resized || !relight)) solveSurface();
+      const display = surface(relight);
       gl.useProgram(shade.id);
       gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
       gl.uniform1f(shade.colour, sampleRange(settings.colour, colour[0]) / 100);
       if (!flat) gl.uniform1f(shade.strength, strength);
       if (settings.colour[1] > 0) gl.uniform4fv(shade.washes, washData);
       gl.uniform3fv(shade.lamp, light);
-      render(null, fine.read);
+      render(null, display);
     };
   }
 
   function drawCSS() {
+    positionMarks();
     paper.style.setProperty("--wash", sampleRange(settings.colour, colour[0]) / 100);
     while (paper.childElementCount > marks.length) paper.lastElementChild.remove();
     marks.forEach((mark, i) => {
@@ -957,45 +1008,10 @@ SOFTWARE.
     });
   }
 
-  let draw, frame, last;
-  // Measure delivered frames after throttling. Ignore isolated stalls and allow
-  // normal frame quantization on displays that don't divide evenly into our cap.
-  let frameBudget = 0;
-  let quality = 0,
-    windowMs = 0,
-    samples = 0,
-    healthy = 0;
-  function adjustResolution(ms) {
-    windowMs += Math.min(ms, 150);
-    samples++;
-    if (windowMs < 2000) return false;
-    const average = windowMs / samples;
-    windowMs = samples = 0;
-    healthy = average < 53 ? healthy + 1 : 0;
-    if (average > 60 && quality < 2) quality++;
-    else if (healthy >= 6 && quality > 0) quality--;
-    else return false;
-    healthy = 0;
-    return true;
-  }
-
-  function animate(now) {
-    frame = requestAnimationFrame(animate);
-    // Carry fractional refresh intervals so 30 Hz can deliver 24 fps.
-    const interval = 1000 / 24;
-    const budget = now - last + frameBudget;
-    if (budget < interval - 0.25) return;
-    frameBudget = Math.max(0, Math.min(interval - 0.5, budget - interval));
-    advance(Math.min(now - last, 100) / 1000);
-    const resizeFrame = draw !== drawCSS && adjustResolution(now - last);
-    last = now;
-    if (resizeFrame) return refresh();
-    positionMarks();
-    draw();
-  }
+  let draw;
 
   function refresh({ relight = false } = {}) {
-    cancelAnimationFrame(frame);
+    animation.stop();
     const w = paper.clientWidth,
       h = paper.clientHeight;
     if (document.hidden || !w || !h) return;
@@ -1005,7 +1021,8 @@ SOFTWARE.
     height = h * units;
     diagonal = Math.hypot(width, height);
     if (draw !== drawCSS) {
-      const scale = (1 - 0.15 * quality) * Math.min(devicePixelRatio, 2, Math.sqrt(4_000_000 / (w * h)));
+      const scale =
+        (1 - 0.15 * animation.quality) * Math.min(devicePixelRatio, 2, Math.sqrt(4_000_000 / (w * h)));
       const x = Math.max(1, Math.round(w * scale)),
         y = Math.max(1, Math.round(h * scale));
       if (canvas.width !== x || canvas.height !== y) {
@@ -1014,7 +1031,7 @@ SOFTWARE.
       }
     }
     packGeometry();
-    positionMarks();
+    positionLight();
     draw(relight);
     const washMoves =
       draw === drawCSS
@@ -1022,16 +1039,18 @@ SOFTWARE.
         : settings.colour[1] > 0;
     const moving = (draw === drawCSS || settings.contrast > 0) && (settings.depth[1] > 0 || washMoves);
     if (moving && !reduced.matches && !paused && enabled.length) {
-      frameBudget = windowMs = samples = healthy = 0;
-      last = performance.now();
-      frame = requestAnimationFrame(animate);
+      animation.start((dt) => {
+        advance(dt);
+        positionLight();
+        draw();
+      }, draw !== drawCSS);
     }
   }
 
   // Let the observer deliver the initial frame as well as later resizes.
   const resize = new ResizeObserver(refresh);
   function start() {
-    cancelAnimationFrame(frame);
+    animation.stop();
     resize.disconnect();
     draw = drawCSS;
     if (gl && !gl.isContextLost()) {
@@ -1050,7 +1069,7 @@ SOFTWARE.
   function reconcileMarks(previous, wideLimit) {
     // Match a fresh embed until playback starts. Later edits keep surviving marks.
     if (initialMarkState !== undefined) {
-      state = initialMarkState;
+      scene.state = initialMarkState;
       shuffle();
       return;
     }
@@ -1143,7 +1162,10 @@ SOFTWARE.
   // Keep the full schema so a CSS fallback never erases saved WebGL settings.
   let inspected = false;
   function describeControls() {
-    const hidden = draw === drawCSS ? ["tension", "overlap", "palette", "low", "high", "contrast"] : [];
+    const hidden =
+      draw === drawCSS
+        ? ["backgroundLight", "backgroundDark", "tension", "overlap", "palette", "low", "high", "contrast"]
+        : [];
     parent.postMessage({ type: "wallpaper:controls", ranges, shapes, curved: defaultCurved, hidden }, "*");
   }
 
@@ -1180,8 +1202,6 @@ SOFTWARE.
     start();
   });
   canvas.addEventListener("webglcontextrestored", start);
-  reduced.addEventListener("change", refresh);
-  document.addEventListener("visibilitychange", refresh);
   if (inGallery) {
     // Match the embed's first draw before the controls handshake.
     configure(
@@ -1193,37 +1213,8 @@ SOFTWARE.
       true
     );
   } else if (initialConfig) configure(initialConfig, true);
-  let initialMarkState = seeded ? state : undefined;
+  let initialMarkState = seeded ? scene.state : undefined;
   fill(true);
-  // Each renderer also runs standalone. A pinned embed needs no observers.
-  function followTheme() {
-    if (["light", "dark"].includes(paper.dataset.theme)) return;
-    const dark = matchMedia("(prefers-color-scheme: dark)");
-    const parents = [document.body, document.documentElement];
-    function pageTheme() {
-      for (const el of parents) {
-        for (const value of [el.dataset.theme, el.dataset.bsTheme]) {
-          if (value === "light" || value === "dark") return value;
-        }
-        if (el.classList.contains("dark")) return "dark";
-        if (el.classList.contains("light")) return "light";
-      }
-      const scheme = getComputedStyle(paper).colorScheme.replace(/^only | only$/g, "");
-      return scheme === "light" || scheme === "dark" ? scheme : dark.matches ? "dark" : "light";
-    }
-    function syncTheme() {
-      const next = pageTheme();
-      if (paper.dataset.theme === next) return;
-      paper.dataset.theme = next;
-      refresh({ relight: true });
-    }
-    paper.dataset.theme = pageTheme();
-    if (inGallery) return;
-    const observer = new MutationObserver(syncTheme);
-    for (const el of parents)
-      observer.observe(el, { attributeFilter: ["data-theme", "data-bs-theme", "class", "style"] });
-    dark.addEventListener("change", syncTheme);
-  }
-  followTheme();
+  scene.mount({ resize, onTheme: () => refresh({ relight: true }) });
   start();
 })();
