@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-glasskit-preset>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -11,6 +11,8 @@
       content="Parametric WebGL website backgrounds. Preview light and dark themes, tune the motion and export the HTML."
     />
     <link rel="stylesheet" href="preview.css" />
+    <link rel="stylesheet" href="blur.css" />
+    <script defer src="background.js"></script>
     <script defer src="preview.js"></script>
   </head>
   <body>
@@ -18,7 +20,7 @@
 
     <div class="toolbar">
       <button
-        class="glass"
+        class="glass-card glass-card--glow"
         id="settings"
         type="button"
         aria-label="Wallpaper settings"
@@ -33,7 +35,7 @@
           <circle cx="10" cy="18" r="2" />
         </svg>
       </button>
-      <button class="glass" id="theme" type="button" aria-label="Switch theme">
+      <button class="glass-card glass-card--glow" id="theme" type="button" aria-label="Switch theme">
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <g id="sun">
             <circle cx="12" cy="12" r="4" />
@@ -44,7 +46,7 @@
       </button>
     </div>
 
-    <section id="panel" class="glass" aria-label="Wallpaper settings">
+    <section id="panel" class="glass-card glass-card--glow" aria-label="Wallpaper settings">
       <header>
         <div class="picker">
           <select id="wallpaper" aria-label="Wallpaper">
@@ -68,6 +70,17 @@
         </button>
       </header>
       <div id="tuning" hidden>
+        <section id="background-settings" aria-label="Background">
+          <div id="background-colours"></div>
+          <label>
+            Background blur
+            <input id="blur" type="checkbox" role="switch" aria-controls="blur-options" />
+          </label>
+          <div id="blur-options" hidden>
+            <label for="blur-radius">Radius <output for="blur-radius"></output></label>
+            <input id="blur-radius" type="range" />
+          </div>
+        </section>
         <div id="ranges"></div>
         <fieldset>
           <legend>Shapes</legend>
@@ -96,7 +109,7 @@
       </footer>
       <a id="version" target="_blank" rel="noopener noreferrer"></a>
     </section>
-    <dialog id="colour-dialog" class="glass" aria-labelledby="colour-title">
+    <dialog id="colour-dialog" class="glass-card glass-card--glow" aria-labelledby="colour-title">
       <header>
         <span id="colour-chip"></span>
         <h2 id="colour-title"></h2>
@@ -122,7 +135,7 @@
         <button id="colour-done" type="button" class="primary">Done</button>
       </footer>
     </dialog>
-    <dialog id="export-dialog" class="glass" aria-labelledby="export-title">
+    <dialog id="export-dialog" class="glass-card glass-card--glow" aria-labelledby="export-title">
       <header>
         <h2 id="export-title">Export wallpaper</h2>
         <button type="button" id="close" aria-label="Close export">

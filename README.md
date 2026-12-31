@@ -16,7 +16,7 @@ A collection of parametric WebGL website backgrounds built with pure CSS and van
 1. Open a preview, then adjust the colours, shapes and motion.
 2. Choose **Export → Copy code** and paste it inside `<body>`. Keep the page background transparent.
 
-**Use jsDelivr** pins the CSS and JavaScript to the matching release commit. For self-hosting, untick it and copy the background folder beside your page. **Save HTML** embeds the gallery’s own files for offline use.
+**Use jsDelivr** pins the CSS and JavaScript to the matching release commit. For self-hosting, untick it and copy `background.js`, the background folder and any linked `blur.css` beside your page. **Save HTML** embeds the gallery’s own files for offline use.
 
 <details>
 <summary>Controls, sharing and themes</summary>
@@ -26,6 +26,8 @@ A collection of parametric WebGL website backgrounds built with pure CSS and van
 - **Export → Copy link** shares your settings. Tick **Keep starting arrangement** to repeat the starting layout.
 - Animations start at 60 fps, adapt from 24 to 240 fps and pause in hidden tabs. Exports do the same.
 - Embeds follow your app’s theme, then the system. Set `data-theme="light"` or `"dark"` on `<html>` or `<body>` to choose a theme.
+- Set the light and dark background colours separately from the palette.
+- Enable **Background blur** to set the radius (0.25 to 24 px, initially 12 px) and include `blur.css` in exports. Remove `data-wallpaper-blur` from the wallpaper div to start sharp. For dialogs or errors, use `wallpaper.toggleAttribute("data-wallpaper-blur", dialog.open || hasError)`. The foreground stays sharp and clickable.
 
 </details>
 

@@ -74,6 +74,7 @@ test("standalone wallpapers follow media-driven CSS themes without an attribute 
       html { color-scheme: light }
       @media (prefers-color-scheme: dark) { html { color-scheme: dark } }
     </style><div class="${name}"></div>`);
+    await page.addScriptTag({ url: url("background.js") });
     await page.addScriptTag({ url: url() + name + "/" + name + ".js" });
     for (const colorScheme of ["light", "dark", "light"]) {
       await page.emulateMedia({ colorScheme });
@@ -280,6 +281,7 @@ test("host theme precedence and explicit embed locks survive live changes", asyn
     await page.setContent(
       `<html class="light"><body data-bs-theme="dark"><div class="${name}"></div></body></html>`
     );
+    await page.addScriptTag({ url: url("background.js") });
     await page.addScriptTag({ url: url(`${name}/${name}.js`) });
     const theme = (mode) => page.waitForSelector(`.${name}[data-theme="${mode}"]`, { state: "attached" });
     await theme("dark");
@@ -289,6 +291,7 @@ test("host theme precedence and explicit embed locks survive live changes", asyn
     await theme("dark");
     await page.goto(url("/embed.html"));
     await page.setContent(`<div class="${name}" data-config='{"theme":"light"}'></div>`);
+    await page.addScriptTag({ url: url("background.js") });
     await page.addScriptTag({ url: url(`${name}/${name}.js`) });
     await page.evaluate(() => (document.body.dataset.theme = "dark"));
     await page.emulateMedia({ colorScheme: "dark" });

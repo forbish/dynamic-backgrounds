@@ -31,7 +31,7 @@ The animation starts at 60 fps, can reach 120 or 240 on fast displays and steps 
 
 ## Embed
 
-Choose **Export → Copy code** for a pinned jsDelivr embed. To self-host, copy the `gradient-ribbons` folder beside your page and paste this inside `<body>`.
+Choose **Export → Copy code** for a pinned jsDelivr embed. To self-host, copy `background.js` and the `gradient-ribbons` folder beside your page and paste this inside `<body>`.
 
 ```html
 <link rel="stylesheet" href="./gradient-ribbons/gradient-ribbons.css" />
@@ -40,7 +40,10 @@ Choose **Export → Copy code** for a pinned jsDelivr embed. To self-host, copy 
   aria-hidden="true"
   data-config='{"palette":"aurora","count":6,"entry":-20,"exit":30,"thickness":[65,125]}'
 ></div>
+<script defer src="./background.js"></script>
 <script defer src="./gradient-ribbons/gradient-ribbons.js"></script>
 ```
 
 Omit `data-config` for defaults. The theme follows the app or system unless you set `theme` to `"light"` or `"dark"`.
+
+Enable **Background blur** to include `blur.css`. Toggle `data-wallpaper-blur` on the host to blur the wallpaper behind a dialog.

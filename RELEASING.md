@@ -1,6 +1,6 @@
 # Releases
 
-Each background has its own version and changelog. The [root changelog](CHANGELOG.md) covers only the gallery (`preview/`). A background-only change refreshes Pages without bumping the gallery version.
+Each background has its own version and changelog. The [root changelog](CHANGELOG.md) covers only the gallery (`preview/`). A background-only change refreshes Pages without bumping the gallery version. Changes to `background.js` or `blur.css` require a version for every renderer and the gallery.
 
 ## In a pull request
 

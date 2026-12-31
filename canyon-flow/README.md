@@ -32,7 +32,7 @@ Older links with `colour` still load their saved saturation.
 
 ## Embed
 
-Choose **Export → Copy code** for a pinned jsDelivr embed. To self-host, put the `canyon-flow` folder beside your page and paste this inside `<body>`.
+Choose **Export → Copy code** for a pinned jsDelivr embed. To self-host, copy `background.js` and the `canyon-flow` folder beside your page and paste this inside `<body>`.
 
 ```html
 <link rel="stylesheet" href="./canyon-flow/canyon-flow.css" />
@@ -41,7 +41,10 @@ Choose **Export → Copy code** for a pinned jsDelivr embed. To self-host, put t
   aria-hidden="true"
   data-config='{"palette":"canyon","layers":18,"erosion":120,"speed":55}'
 ></div>
+<script defer src="./background.js"></script>
 <script defer src="./canyon-flow/canyon-flow.js"></script>
 ```
 
 Omit `data-config` for defaults. The theme follows the app or system unless you set `theme` to `"light"` or `"dark"`.
+
+Set `backgroundLight` and `backgroundDark` to six-digit hex colours. Enable **Background blur** to include `blur.css`. Toggle `data-wallpaper-blur` on the host to blur the wallpaper behind a dialog.

@@ -2,23 +2,28 @@ const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const { gallery, open, visit, renderers, exportConfig } = require("./fixture.cjs");
 
-test("ribbon backgrounds follow theme and export independently of the palette", async (t) => {
-  const page = await gallery(t, "gradient-ribbons?theme=light");
-  await page.getByRole("button", { name: "Pick Light background" }).click();
-  await page.fill("#colour-code", "ff0000");
-  await page.click("#colour-done");
-  await page.fill("#control-backgroundDark", "#0000ff");
-  const frame = page.frames().at(-1);
-  for (const channel of [0, 2]) {
-    if (channel === 2) await page.click("#theme");
-    await frame.waitForFunction((index) => {
-      const gl = document.querySelector("canvas").getContext("webgl");
-      const program = gl.getParameter(gl.CURRENT_PROGRAM);
-      return gl.getUniform(program, gl.getUniformLocation(program, "background"))[index] === 1;
-    }, channel);
-  }
-  assert.deepEqual(await exportConfig(page), { backgroundLight: "#ff0000", backgroundDark: "#0000ff" });
-});
+for (const name of renderers)
+  test(name + " backgrounds follow theme and export independently of the palette", async (t) => {
+    const page = await gallery(t, name + "?theme=light&paused=1");
+    await page.getByRole("button", { name: "Pick Light background" }).click();
+    await page.fill("#colour-code", "ff0000");
+    await page.click("#colour-done");
+    await page.fill("#control-backgroundDark", "#0000ff");
+    const frame = page.frames().at(-1);
+    for (const channel of [0, 2]) {
+      if (channel === 2) await page.click("#theme");
+      await frame.waitForFunction((index) => {
+        const gl = document.querySelector("canvas").getContext("webgl");
+        const program = gl.getParameter(gl.CURRENT_PROGRAM);
+        return gl.getUniform(program, gl.getUniformLocation(program, "backdrop"))[index] === 1;
+      }, channel);
+    }
+    assert.deepEqual(await exportConfig(page), {
+      paused: true,
+      backgroundLight: "#ff0000",
+      backgroundDark: "#0000ff",
+    });
+  });
 
 test("Canyon Flow custom elevations round-trip and stay out of preset exports", async (t) => {
   const page = await gallery(t, "canyon-flow?palette=twilight");

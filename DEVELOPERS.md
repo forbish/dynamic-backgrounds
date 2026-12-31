@@ -25,6 +25,19 @@ python -B scripts/package.py check
 
 Browser tests stage the gallery in a temporary folder and simulate CDN pins locally. Published builds check the stable release catalog, Git tags and live jsDelivr responses. Local tests never need a published repository.
 
+## Gallery glass
+
+The header of `preview.css` pins the GlassKitPreset release archive and stylesheet hashes. Verify the archive SHA-256 before extracting `package/dist/glasskit-preset.css`. Check the CSS digest, then replace only the contents of the `glasskit-preset` layer with those exact bytes, including both licenses. Keep local controls below the gallery marker. The preset bundles GlassKit and stays out of wallpaper exports.
+
+## Shared background settings
+
+Load `background.js` before the renderer. Both use classic scripts so downloaded pages work from disk. Call `DynamicBackgrounds.create(host, refresh)` once per wallpaper. Pass optional light and dark hex defaults after `refresh`.
+
+- Spread `scene.fields` into the ranges. The gallery groups the background swatches automatically.
+- Call `scene.paint(gl, location, settings)` when colours or theme change. The shader receives RGB plus a flag for a non-default colour. Keep the original palette shading when that flag is zero.
+- Call `scene.mount()` after applying initial settings. Use `scene.animation` for scheduling and `scene.unitRandom` for seeded choices.
+- The gallery applies `blur.css` to the iframe. An embed applies it to the wallpaper host. Toggle `data-wallpaper-blur` and set `--wallpaper-blur` to a CSS length. Keep blur out of the shader and the foreground.
+
 ## Animation budget
 
 Keep `startAnimation` in sync across the standalone scripts. Exports run the same loop without the gallery.
@@ -51,7 +64,7 @@ The browser tests simulate callback timing. When changing shaders, compare GPU d
 - `releases.py` checks the selected tags and prepares packages for CI.
 - `component-releases.py` and `release-changelog.py` select changed components and check their release notes.
 
-The Contractor manifest in `.github/contractor.json5` pins the `repo-template` release planner and changelog reader. Review both scripts together. The gallery owns its three root runtime files and the favicon. Each wallpaper owns its own HTML, JS and optional CSS, even though the gallery bundles them too.
+The Contractor manifest in `.github/contractor.json5` pins the `repo-template` release planner and changelog reader. Review both scripts together. The gallery and every renderer share ownership of `background.js` and `blur.css`. The gallery also owns its HTML, script, stylesheet and favicon. Each wallpaper owns its own HTML, JS and optional CSS, even though the gallery bundles them too.
 
 To inspect a local merge, run `python -I .github/scripts/component-releases.py BASE_SHA MERGE_SHA` with full commit IDs. See [release checks](RELEASING.md#how-ci-selects-releases) before changing ownership.
 

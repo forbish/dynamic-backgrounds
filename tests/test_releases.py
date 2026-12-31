@@ -90,11 +90,7 @@ class ReleaseTests(unittest.TestCase):
             owned = (
                 package.GALLERY_FILES if name == "preview" else package.RUNTIME[name]
             )
-            # Reserve these two paths before any component can ship them.
-            pending = ["background.js", "blur.css"]
-            self.assertCountEqual(spec["paths"], owned + pending)
-            for path in pending:
-                self.assertFalse((Path(__file__).resolve().parents[1] / path).exists())
+            self.assertCountEqual(spec["paths"], owned)
 
     def test_independent_versions(self):
         with self.assertRaisesRegex(ValueError, "shape-field requires"):
@@ -109,6 +105,16 @@ class ReleaseTests(unittest.TestCase):
             "preview", self.previous.replace("## [1", "## [1.1.0]\n- Add\n## [1")
         )
         self.assertEqual(self.changes(), ["preview/v1.1.0", "shape-field/v1.0.1"])
+
+    def test_shared_runtime_requires_all_owners(self):
+        for name in package.COMPONENTS:
+            self.write(
+                name, self.previous.replace("## [1", "## [1.0.1]\n- Share\n## [1")
+            )
+        self.assertCountEqual(
+            self.changes("background.js"),
+            [f"{name}/v1.0.1" for name in package.COMPONENTS],
+        )
 
     def test_gallery_only_release(self):
         with self.assertRaisesRegex(ValueError, "preview requires"):
@@ -170,7 +176,10 @@ class ReleaseTests(unittest.TestCase):
             package.site(site, catalog, tags)
         html = (site / "index.html").read_text(encoding="utf8")
         self.assertEqual(html.count(f"@{commit}/"), len(package.RENDERERS))
-        self.assertEqual(check.call_count, len(package.RENDERERS) + len(package.STYLED))
+        self.assertEqual(
+            check.call_count,
+            len(package.RENDERERS) * (1 + len(package.SHARED)) + len(package.STYLED),
+        )
         for call in check.call_args_list:
             url, data = call.args
             self.assertEqual(
