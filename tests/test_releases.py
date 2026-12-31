@@ -90,7 +90,11 @@ class ReleaseTests(unittest.TestCase):
             owned = (
                 package.GALLERY_FILES if name == "preview" else package.RUNTIME[name]
             )
-            self.assertCountEqual(spec["paths"], owned)
+            # Reserve these two paths before any component can ship them.
+            pending = ["background.js", "blur.css"]
+            self.assertCountEqual(spec["paths"], owned + pending)
+            for path in pending:
+                self.assertFalse((Path(__file__).resolve().parents[1] / path).exists())
 
     def test_independent_versions(self):
         with self.assertRaisesRegex(ValueError, "shape-field requires"):
