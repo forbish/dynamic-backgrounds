@@ -213,7 +213,7 @@ class ReleasePolicyTests(unittest.TestCase):
         )
         (vendor,) = [v for v in manifest["vendors"] if v["id"] == "release-contract"]
         self.assertFalse(vendor["trackUpdates"])
-        self.assertEqual(vendor["fetch"]["repo"], "forbish/repo-template")
+        self.assertEqual(vendor["fetch"]["repo"], "forbish/handbook")
         pin = vendor["currentDigest"]
         self.assertRegex(pin, r"^[0-9a-f]{40}$")
         files = vendor["files"]
@@ -228,7 +228,7 @@ class ReleasePolicyTests(unittest.TestCase):
             self.assertFalse((package.ROOT / "scripts" / name).exists())
             self.assertEqual(
                 entry["digestSource"],
-                f"https://raw.githubusercontent.com/forbish/repo-template/{pin}/{source}",
+                f"https://raw.githubusercontent.com/forbish/handbook/{pin}/{source}",
             )
             self.assertEqual(
                 entry["digest"],
