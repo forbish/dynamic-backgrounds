@@ -1,3 +1,4 @@
+import base64
 import hashlib
 import posixpath
 import re
@@ -60,11 +61,19 @@ class DistributionTests(unittest.TestCase):
         catalog.write_text("")
         package.site(self.site, published=catalog)
         html = (self.site / "index.html").read_text(encoding="utf8")
-        url = "https://cdn.jsdelivr.net/gh/forbish/GlassKitPreset@v1.0.1/dist/glasskit-preset.css"
+        url = re.search(
+            r'href="(https://cdn\.jsdelivr\.net/gh/forbish/GlassKitPreset@v\d+\.\d+\.\d+/dist/glasskit-preset\.css)"',
+            html,
+        )[1]
+        css = (package.ROOT / "preview.css").read_bytes()
+        bundle = css.split(b"@layer glasskit-preset {\n")[1].split(
+            b"}\n\n/* Dynamic Backgrounds gallery */"
+        )[0]
+        digest = base64.b64encode(hashlib.sha384(bundle).digest()).decode("ascii")
         self.assertIn(f"""content="style-src-elem 'self' {url}">""", html)
         self.assertEqual(html.count(f'href="{url}"'), 1)
         self.assertIn(
-            'integrity="sha384-u9WnVvTcvI5bMosV7WUTvQ9EM73J3kvPrzSLzIv8+v7MLd3of4tkbDWfVFAv6knz" '
+            f'href="{url}" integrity="sha384-{digest}" '
             'crossorigin="anonymous" referrerpolicy="no-referrer"',
             html,
         )
