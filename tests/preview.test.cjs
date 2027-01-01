@@ -140,6 +140,24 @@ test("gallery starts open and the settings button hides and restores controls", 
   assert.ok(await page.isVisible("#control-hue-max"));
 });
 
+test("Pages keeps glass controls solid when the preset request fails", async (t) => {
+  const page = await open(t);
+  let requests = 0;
+  await page.route("**/glasskit-preset.css", (route) => {
+    requests++;
+    return route.abort();
+  });
+  await visit(page, "gradient-ribbons?theme=light");
+  for (const solid of ["rgb(238, 237, 248)", "rgb(38, 29, 60)"]) {
+    const colors = await page
+      .locator(".glass-card--glow")
+      .evaluateAll((cards) => cards.map((card) => getComputedStyle(card).backgroundColor));
+    assert.deepEqual(colors, Array(6).fill(solid));
+    await page.click("#theme");
+  }
+  assert.equal(requests, 1);
+});
+
 test("GlassKitPreset scales the panel and nested picker and respects transparency preferences", async (t) => {
   const page = await gallery(t, "gradient-ribbons?theme=light");
   const filters = () =>

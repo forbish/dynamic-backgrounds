@@ -2,22 +2,29 @@ const { before, after } = require("node:test");
 const assert = require("node:assert/strict");
 const { chromium } = require("playwright-core");
 const { createServer } = require("node:http");
-const { readFile, mkdtempDisposable } = require("node:fs/promises");
+const { readFile, writeFile, mkdtempDisposable } = require("node:fs/promises");
 const { execFileSync } = require("node:child_process");
 const { tmpdir } = require("node:os");
 const { resolve } = require("node:path");
 
-let browser, server, site, temp;
+let browser, server, site, temp, preset;
 const prefix = "/dynamic-backgrounds/";
 
 before(async () => {
   temp = await mkdtempDisposable(resolve(tmpdir(), "wallpaper-test-"));
   const root = resolve(temp.path, "site");
+  const catalog = resolve(temp.path, "catalog");
+  await writeFile(catalog, "");
+  preset = (await readFile("preview.css", "utf8"))
+    .split("@layer glasskit-preset {\n")[1]
+    .split("}\n\n/* Dynamic Backgrounds gallery */")[0];
   execFileSync(process.platform === "win32" ? "python" : "python3", [
     "-B",
     "scripts/package.py",
     "site",
     root,
+    "--published",
+    catalog,
   ]);
   browser = await chromium.launch({ channel: "chrome" });
   // Test with a project prefix, as on Pages. No repository-root URLs.
@@ -74,6 +81,16 @@ async function open(t, options = {}) {
     ...options,
   });
   const errors = [];
+  // The browser still enforces the published stylesheet's CSP, CORS and integrity.
+  await context.route(
+    "https://cdn.jsdelivr.net/gh/forbish/GlassKitPreset@*/dist/glasskit-preset.css",
+    (route) =>
+      route.fulfill({
+        body: preset,
+        contentType: "text/css",
+        headers: { "Access-Control-Allow-Origin": "*" },
+      })
+  );
   context.on("weberror", (event) => errors.push(event.error().message));
   context.setDefaultTimeout(10000);
   t.after(async () => {
