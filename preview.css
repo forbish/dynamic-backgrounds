@@ -1,8 +1,9 @@
-/* @forbish/glasskit-preset 1.0.0
-   https://github.com/forbish/GlassKitPreset/releases/download/v1.0.0/forbish-glasskit-preset-1.0.0.tgz
-   Archive SHA-256: f0d75f4054c8907832068f06e0ef7beaef5a4cce9666cbe94bf3dd4936d093b3
+/* @forbish/glasskit-preset 1.0.1
+   https://github.com/forbish/GlassKitPreset/releases/download/v1.0.1/forbish-glasskit-preset-1.0.1.tgz
+   Archive SHA-256: 5c0f9844cacde6b7bd5695168029e2fc7a520ab025d3dfe36e043a3eca8d3898
    package/dist/glasskit-preset.css SHA-256: 9e84d98fb1af2240b7e5435e9f395f64ab5a7e990b42fdca5529138d7e099546
    Keep the licensed upstream build byte-identical inside its own cascade layer. */
+@layer fallback, glasskit-preset;
 /* prettier-ignore */
 @layer glasskit-preset {
 /* GlassKit 1.52.1 (74b412d8d565a1e569c1febebe6cfd2109aa58b5)
@@ -9216,6 +9217,12 @@ SOFTWARE.
 }
 
 /* Dynamic Backgrounds gallery */
+/* Keep controls readable if the online preset is unavailable. */
+@layer fallback {
+  :where(.glass-card--glow) {
+    background-color: var(--solid);
+  }
+}
 :root {
   color-scheme: light;
   --picker-surface: var(--solid);
@@ -9289,7 +9296,7 @@ body {
   display: flex;
   align-items: center;
   gap: 6px;
-  margin: auto auto var(--bottom);
+  margin: auto auto max(16px, env(safe-area-inset-bottom));
   padding: 0 16px;
   border-radius: 999px;
   color: var(--ink);
@@ -9374,10 +9381,10 @@ svg {
       linear-gradient(var(--readability) 0 0),
       linear-gradient(
         145deg,
-        var(--gl-card-glow-top),
-        var(--gl-card-glow-mid) 25%,
-        var(--gl-card-glow-low) 55%,
-        var(--gl-card-glow-bottom)
+        var(--gl-card-glow-top, var(--solid)),
+        var(--gl-card-glow-mid, var(--solid)) 25%,
+        var(--gl-card-glow-low, var(--solid)) 55%,
+        var(--gl-card-glow-bottom, var(--solid))
       ),
       var(--glasskit-preset-tint);
     --picker-frost: blur(calc(var(--glasskit-preset-surface-blur) / 2)) saturate(150%);

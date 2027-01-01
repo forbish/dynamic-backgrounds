@@ -163,7 +163,8 @@ test("GlassKitPreset scales the panel and nested picker and respects transparenc
     const signature = await page.locator(".signature").boundingBox();
     const panel = await page.locator("#panel").boundingBox();
     assert.ok(Math.abs(signature.x + signature.width / 2 - width / 2) < 1);
-    assert.ok(signature.y + signature.height <= 844 && signature.y >= panel.y + panel.height);
+    assert.equal(844 - signature.y - signature.height, 16);
+    assert.ok(signature.y >= panel.y + panel.height);
     assert.equal(await page.getAttribute(".signature a", "href"), "https://github.com/forbish");
     const tint = () => page.locator("#panel").evaluate((p) => getComputedStyle(p).backgroundColor);
     assert.equal(await tint(), "rgba(250, 247, 255, 0.17)");

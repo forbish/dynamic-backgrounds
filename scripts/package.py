@@ -1,6 +1,7 @@
 """Assemble the Pages site or one component from explicit, reviewed files."""
 
 import argparse
+import base64
 import hashlib
 import json
 import re
@@ -202,12 +203,35 @@ def versioned(path, digest):
     return f"{path}?v={digest[:12]}"
 
 
+def online_preset(output):
+    """Only Pages uses the CDN. Source and gallery ZIPs remain self-contained."""
+    url = "https://cdn.jsdelivr.net/gh/forbish/GlassKitPreset@v1.0.1/dist/glasskit-preset.css"
+    sheet = output / "preview.css"
+    _, bundle = sheet.read_bytes().split(b"@layer glasskit-preset {\n")
+    preset, controls = bundle.split(b"}\n\n/* Dynamic Backgrounds gallery */")
+    integrity = base64.b64encode(hashlib.sha384(preset).digest()).decode("ascii")
+    index = output / "index.html"
+    html = index.read_text(encoding="utf8")
+    marker = '<link rel="stylesheet" href="preview.css"'
+    if html.count(marker) != 1:
+        raise ValueError("Expected one gallery stylesheet")
+    links = (
+        f'<meta http-equiv="Content-Security-Policy" content="style-src-elem \'self\' {url}">\n'
+        f'    <link rel="stylesheet" href="{url}" integrity="sha384-{integrity}" '
+        'crossorigin="anonymous" referrerpolicy="no-referrer">\n'
+    )
+    index.write_text(html.replace(marker, links + marker), encoding="utf8")
+    sheet.write_bytes(controls)
+
+
 def site(output, published=None, required=()):
     output.mkdir(parents=True, exist_ok=False)
     for path in RUNTIME["preview"]:
         target = output / path
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(ROOT / path, target)
+    if published:
+        online_preset(output)
     # Keep the controls and renderer schemas in sync across cached Pages deployments.
     for index in output.rglob("index.html"):
         html = index.read_text(encoding="utf8")

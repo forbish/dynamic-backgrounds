@@ -4,6 +4,11 @@ This file tracks the gallery (`preview`). Each background has its own changelog.
 
 ## [Unreleased]
 
+## [1.2.3] - 2027-01-01
+
+- Load GlassKitPreset 1.0.1 once from jsDelivr on Pages. Keep the gallery ZIP usable offline.
+- Keep the version pill 16px from the page bottom unless the device needs a larger safe area.
+
 ## [1.2.2] - 2026-12-31
 
 - Show the configurator version and a link to @forbish below the wallpaper controls.
