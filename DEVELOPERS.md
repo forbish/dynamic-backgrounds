@@ -27,6 +27,8 @@ Browser tests stage the gallery in a temporary folder and simulate CDN pins loca
 
 ## Gallery glass
 
+Pages replaces the bundled layer with one jsDelivr link before fingerprinting the gallery. Match the pin in `scripts/package.py` and its delivery test when updating the preset. The browser checks the CDN bytes against the offline copy using SHA-384.
+
 The header of `preview.css` pins the GlassKitPreset release archive and stylesheet hashes. Verify the archive SHA-256 before extracting `package/dist/glasskit-preset.css`. Check the CSS digest, then replace only the contents of the `glasskit-preset` layer with those exact bytes, including both licenses. Keep local controls below the gallery marker. The preset bundles GlassKit and stays out of wallpaper exports.
 
 ## Shared background settings

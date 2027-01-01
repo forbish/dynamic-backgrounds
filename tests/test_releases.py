@@ -162,8 +162,10 @@ class ReleaseTests(unittest.TestCase):
             target = self.root / path
             target.parent.mkdir(exist_ok=True)
             target.write_text(path, encoding="utf8")
-        options = [f'<option value="{name}">' for name in package.RENDERERS]
-        (self.root / "index.html").write_text("".join(options), encoding="utf8")
+        for name in ("index.html", "preview.css"):
+            shutil.copyfile(
+                Path(__file__).resolve().parents[1] / name, self.root / name
+            )
         commit = self.commit()
         tags = plan("bootstrap", [])
         for i, tag in enumerate(tags):

@@ -55,6 +55,23 @@ class DistributionTests(unittest.TestCase):
         self.assertEqual(css.count(b"/* GlassKitPreset\n"), 1)
         self.assertNotIn(b"@import ", css)
 
+    def test_online_preset_replaces_only_the_bundled_copy(self):
+        catalog = self.root / "releases"
+        catalog.write_text("")
+        package.site(self.site, published=catalog)
+        html = (self.site / "index.html").read_text(encoding="utf8")
+        url = "https://cdn.jsdelivr.net/gh/forbish/GlassKitPreset@v1.0.1/dist/glasskit-preset.css"
+        self.assertIn(f"""content="style-src-elem 'self' {url}">""", html)
+        self.assertEqual(html.count(f'href="{url}"'), 1)
+        self.assertIn(
+            'integrity="sha384-u9WnVvTcvI5bMosV7WUTvQ9EM73J3kvPrzSLzIv8+v7MLd3of4tkbDWfVFAv6knz" '
+            'crossorigin="anonymous" referrerpolicy="no-referrer"',
+            html,
+        )
+        css = (self.site / "preview.css").read_bytes()
+        self.assertNotIn(b"@layer glasskit-preset", css)
+        self.assertIn(b".signature", css)
+
     def test_pages_contains_only_the_runtime(self):
         package.site(self.site)
         paths = self.site_files()
