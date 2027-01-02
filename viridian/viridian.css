@@ -1,0 +1,21 @@
+.viridian {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: -1;
+  background: radial-gradient(ellipse at 55% 110%, #c8f573, #8ad9a0 38%, #f5fff9 80%);
+  --night: radial-gradient(ellipse at 55% 110%, #97d600, #00600e 38%, #000 80%);
+}
+.viridian[data-theme="dark"] {
+  background: var(--night);
+}
+@media (prefers-color-scheme: dark) {
+  .viridian:not([data-theme="light"]) {
+    background: var(--night);
+  }
+}
+.viridian canvas:not([hidden]) {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
