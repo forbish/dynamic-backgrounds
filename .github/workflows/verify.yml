@@ -72,7 +72,7 @@ jobs:
             esac
             [[ "$BASE" =~ ^[0-9a-f]{40}$ ]]
             git merge-base --is-ancestor "$BASE" "$GITHUB_SHA"
-            test "$(git rev-parse "$BASE^")" = 371a28beee0bed902e086319c706ce7bc511510e
+            test "$(git rev-parse "$BASE^")" = 41586fae1405ff60f63a635b4e0c52089dbe5223
             git show "$BASE:.github/viridian.registration" > "$RUNNER_TEMP/approved"
             test -s "$RUNNER_TEMP/approved"
             git diff-tree -r --no-commit-id --raw --no-renames --no-abbrev "$BASE" "$GITHUB_SHA" > "$RUNNER_TEMP/actual"
