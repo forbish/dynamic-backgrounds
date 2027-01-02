@@ -20,6 +20,7 @@ async function capture() {
       "shape-bokeh": 42,
       "canyon-flow": 73,
       "gradient-ribbons": 1,
+      viridian: 15,
       kaleidoscope: 1,
     };
     await page.addInitScript((seeds) => {

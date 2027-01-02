@@ -111,6 +111,7 @@ async function download(page) {
 
 const renderers = [
   "canyon-flow",
+  "viridian",
   "gradient-ribbons",
   "shape-bokeh",
   "shape-field",

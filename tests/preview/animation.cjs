@@ -158,6 +158,42 @@ test("Kaleidoscope keeps motion and colour in phase as the frame rate changes", 
   assert.ok(Math.abs(colour - 0.75) < 0.002);
 });
 
+test("Viridian keeps distinct 240 Hz phases after a day of motion", async (t) => {
+  const page = await withClock(t);
+  await page.goto(url("/embed.html"));
+  await page.setContent('<div class="viridian"></div>');
+  await page.addScriptTag({ url: url("background.js") });
+  await page.evaluate(() => {
+    // Fast-forward the renderer without simulating a day's worth of browser callbacks.
+    const create = DynamicBackgrounds.create;
+    DynamicBackgrounds.create = (...args) => {
+      const scene = create(...args);
+      scene.animation.start = (draw) => (window.draw = draw);
+      return scene;
+    };
+  });
+  await page.addScriptTag({ url: url("viridian/viridian.js") });
+  const { distinct, phases } = await page.evaluate(() => {
+    const gl = document.querySelector("canvas").getContext("webgl");
+    const program = gl.getParameter(gl.CURRENT_PROGRAM);
+    const clocks = gl.getUniformLocation(program, "clocks");
+    const read = () => gl.getUniform(program, clocks);
+    draw(86400);
+    const frames = new Set();
+    for (let i = 0; i < 240; i++) {
+      draw(1 / 240);
+      frames.add(read().join());
+    }
+    return { distinct: frames.size, phases: Array.from(read()) };
+  });
+  assert.equal(distinct, 240);
+  const time = 86401 * 0.09;
+  const turn = 2 * Math.PI;
+  const drift = time / 2;
+  const expected = [time % turn, drift % turn, (drift * 0.73) % turn, (time * 0.17) % 1];
+  assert.deepEqual(phases, expected.map(Math.fround));
+});
+
 test("display density changes resize the canvas without changing the viewport", async (t) => {
   const page = await withClock(t);
   const session = await page.context().newCDPSession(page);

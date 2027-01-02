@@ -294,7 +294,7 @@ test("zero drift flattens bounds without changing the ray pad and restores the p
     await visit(page, name + "?speed=5-250&scale=55-145");
     await page.waitForSelector("#control-drift");
     const drift = page.locator("#control-drift");
-    if (name === "canyon-flow") {
+    if (name === "canyon-flow" || name === "viridian") {
       await drift.fill("0");
       assert.equal(await page.inputValue("#control-speed"), "75");
       continue;
