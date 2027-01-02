@@ -10,10 +10,13 @@ from pathlib import Path
 
 REPO = "forbish/GlassKitPreset"
 CSS = "glasskit-preset.css"
-PIN = re.compile(
+URL = re.compile(
     r'url = "https://cdn\.jsdelivr\.net/gh/forbish/GlassKitPreset@'
     r'(v[1-9][0-9]*(?:\.(?:0|[1-9][0-9]*)){2})/dist/glasskit-preset\.css"'
-    r'\s+integrity = (?:\(\s*)?"(sha384-[A-Za-z0-9+/]{64})"'
+)
+SRI = re.compile(r'integrity = (?:\(\s*)?"(sha384-[A-Za-z0-9+/]{64})"')
+LEGACY_SRI = (
+    'integrity = base64.b64encode(hashlib.sha384(preset).digest()).decode("ascii")'
 )
 
 
@@ -35,12 +38,21 @@ def fetch(host, path, mime, limit):
 
 
 def verify(source, sheet):
-    [(tag, integrity)] = PIN.findall(source)
+    [tag] = URL.findall(source)
     _, bundle = sheet.split(b"@layer glasskit-preset {\n")
     css, _ = bundle.split(b"}\n\n/* Dynamic Backgrounds gallery */")
     digest = hashlib.sha256(css).hexdigest()
-    if integrity != "sha384-" + base64.b64encode(hashlib.sha384(css).digest()).decode():
-        raise ValueError("Offline CSS and Pages integrity disagree")
+    # Only the original v1.0.1 packager computes integrity from the bundled CSS.
+    if tag == "v1.0.1" and LEGACY_SRI in source and source.count("integrity =") == 1:
+        if 'integrity="sha384-{integrity}"' not in source:
+            raise ValueError("Missing generated integrity")
+    else:
+        [integrity] = SRI.findall(source)
+        if (
+            integrity
+            != "sha384-" + base64.b64encode(hashlib.sha384(css).digest()).decode()
+        ):
+            raise ValueError("Offline CSS and Pages integrity disagree")
     if tag.startswith("v1."):
         # Historical CSS verified from the licensed 1.0.1 archive before adoption.
         if (

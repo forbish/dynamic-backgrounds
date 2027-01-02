@@ -61,13 +61,15 @@ class PresetTests(unittest.TestCase):
         historical = candidate.replace("v2.0.0", "v1.0.1")
         with self.assertRaisesRegex(ValueError, "Unreviewed historical preset"):
             verify(historical, sheet)
-        bundle = Path("preview.css").read_bytes()
-        if bundle.startswith(b"/* @forbish/glasskit-preset 1.0.1\n"):
-            layer = bundle.split(b"@layer glasskit-preset {\n")[1]
-            original = layer.split(b"}\n\n/* Dynamic Backgrounds gallery */")[0]
-            sri = base64.b64encode(hashlib.sha384(original).digest()).decode()
-            pin = historical.split("integrity = ")[0]
-            verify(pin + f'integrity = "sha384-{sri}"', bundle)
+
+        source = Path("scripts/package.py").read_text(encoding="utf8")
+        if "GlassKitPreset@v1." in source:
+            bundle = Path("preview.css").read_bytes()
+            verify(source, bundle)
+            with self.assertRaises(ValueError):
+                verify(source.replace("integrity =", "missing ="), bundle)
+            with self.assertRaises(ValueError):
+                verify(source.replace("v1.0.1", "v2.0.0"), bundle)
         self.fetch.assert_not_called()
 
     def test_missing_or_invalid_evidence(self):
