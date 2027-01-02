@@ -4,6 +4,10 @@ This file tracks the gallery (`preview`). Each background has its own changelog.
 
 ## [Unreleased]
 
+## [1.2.4] - 2027-01-02
+
+- Extend the iPhone gallery wallpaper behind Safari’s bars and keep focused controls visible through rotation.
+
 ## [1.2.3] - 2027-01-01
 
 - Load GlassKitPreset 1.0.1 once from jsDelivr on Pages. Keep the gallery ZIP usable offline.
