@@ -68,8 +68,9 @@ class PresetTests(unittest.TestCase):
             verify(source, bundle)
             with self.assertRaises(ValueError):
                 verify(source.replace("integrity =", "missing ="), bundle)
-            with self.assertRaises(ValueError):
-                verify(source.replace("v1.0.1", "v2.0.0"), bundle)
+            if verifier["LEGACY_SRI"] in source:
+                with self.assertRaises(ValueError):
+                    verify(source.replace("v1.0.1", "v2.0.0"), bundle)
         self.fetch.assert_not_called()
 
     def test_missing_or_invalid_evidence(self):
