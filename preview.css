@@ -9611,53 +9611,43 @@ dialog.glasskit-colour-dialog .glass-btn::before { pointer-events: none; }
   --edge: clamp(14px, 2vw, 28px);
   --right: max(var(--edge), env(safe-area-inset-right));
   --top: max(var(--edge), env(safe-area-inset-top));
-  --ink: #35200e;
+  --ink: #142535;
   --muted: color-mix(in srgb, var(--ink) 85%, var(--accent));
-  --accent: #984200;
-  --action: #f79000;
-  --reset: #dc5432;
+  --accent: #005f87;
   --rim: #ffffffcf;
-  --line: #65341044;
-  --reflection: rgb(255 255 255 / 25%);
-  --solid: #fff3db;
+  --line: #21486638;
+  --gl-color-primary: #159cc2;
+  --gl-color-info: #aef7ff;
+  --gl-focus-ring: var(--accent);
+  --gl-font-family: system-ui, sans-serif;
+  --solid: #f5f9fc;
   --tile: #ffffff69;
   /* Keep text contrast independent of whether the browser paints backdrop filters. */
-  --glasskit-preset-tint: rgb(255 195 74 / 21%);
+  --glasskit-preset-tint: var(--gl-color-info-surface);
   --readability: rgb(255 255 255 / 65%);
-  --gl-shadow-card: 0 14px 40px var(--shadow);
-  --gl-inset-strong: inset 0 1px var(--reflection);
-  --gl-gloss-card: linear-gradient(90deg, transparent, var(--rim) 35%, transparent);
-  --page: #efeae7;
+  --page: #e9eff5;
   --sun: #8b540a;
-  --scrim: #fff3db40;
-  --shadow: #60340438;
-  font:
-    14px/1.35 -apple-system,
-    BlinkMacSystemFont,
-    "Segoe UI",
-    system-ui,
-    sans-serif;
+  --scrim: #f5f9fc40;
+  --shadow: #102f5026;
+  font: var(--gl-font-size-sm, 15px)/1.35 var(--gl-font-family);
   color: var(--ink);
   background: var(--page);
 }
 
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --ink: #fff6e4;
-  --accent: #ffc46a;
-  --action: #d97c00;
-  --reset: #ae3420;
-  --rim: #ffebc84d;
-  --line: #ffd89b45;
-  --reflection: rgb(229 218 255 / 15%);
-  --solid: #392312;
-  --tile: rgb(158 104 40 / 24%);
-  --glasskit-preset-tint: rgb(66 32 5 / 26%);
+  --ink: #f3f9ff;
+  --accent: #aef7ff;
+  --rim: #d3ecff47;
+  --line: #c7e5ff40;
+  --solid: #172432;
+  --tile: #d2eaff18;
+  --gl-color-info: #00618c;
   --readability: rgb(0 0 0 / 60%);
   --page: #23272f;
   --sun: #eee0ff;
-  --scrim: #24160755;
-  --shadow: #05031285;
+  --scrim: #0b152655;
+  --shadow: #03102166;
 }
 * {
   box-sizing: border-box;
@@ -9705,9 +9695,8 @@ html.iphone-gallery {
   color: var(--ink);
   font-variant-numeric: tabular-nums;
 }
-.signature a {
-  padding-block: 0;
-  color: inherit;
+.signature.glass-card {
+  border: 0;
 }
 .signature.glasskit-signature a svg {
   fill: currentColor;
@@ -9749,18 +9738,18 @@ select {
   align-items: center;
   gap: 7px;
   font: inherit;
-  font-weight: 550;
+  font-weight: 500;
   color: inherit;
   border: 1px solid var(--line);
-  border-radius: 11px;
+  border-radius: var(--gl-radius-input, 11px);
   cursor: pointer;
 }
 
-button:where(:not(.glass-card, .glass-pill)),
+button:where(:not(.glass-card, .glass-pill, .glass-btn)),
 select {
-  background: var(--tile);
+  background-color: var(--tile);
 }
-button:not(.pad, .primary, #reset, #theme):hover {
+button:not(.pad, .glass-btn, #theme):hover {
   background: var(--solid);
 }
 button:active {
@@ -9783,7 +9772,7 @@ svg {
 }
 
 /* Keep the gallery tint independent of the preset's edge lighting. */
-.glass-card.glass-card--glow {
+.glass-card.glass-card--glow:not(.signature) {
   --gl-color-bg-mid: var(--solid);
   border: 1px solid var(--rim);
 }
@@ -9842,7 +9831,7 @@ svg {
   overflow: auto;
   overscroll-behavior: contain;
   --glasskit-scrollbar-thumb: var(--accent);
-  border-radius: 24px;
+  border-radius: var(--gl-radius-card, 20px);
 }
 
 @media (max-width: 1100px) {
@@ -9868,42 +9857,28 @@ label {
   max-width: 100%;
 }
 
-select {
-  display: block;
+.picker select {
   width: 100%;
-  padding: 9px 28px 9px 11px;
-  appearance: none;
-  font-size: 15px;
-  font-weight: 650;
-  letter-spacing: -0.4px;
+  justify-content: flex-start;
+  padding-block: 0;
+  font: inherit;
+  font-weight: 600;
+  padding-inline: 12px 36px;
   text-overflow: ellipsis;
 }
 
 option {
   background: var(--solid);
 }
-.picker svg {
-  position: absolute;
-  right: 8px;
-  top: 50%;
-  transform: translateY(-50%);
-  pointer-events: none;
-  color: var(--accent);
-}
 select:hover,
 select:open {
   border-color: var(--accent);
 }
-select:open + svg {
-  transform: translateY(-50%) rotate(180deg);
-}
-
 @supports (appearance: base-select) and selector(select::picker(select)) {
   select {
     --gl-color-text: var(--ink);
     --gl-float-scrim: var(--readability);
     --gl-surface-overlay: var(--scrim);
-    background-image: none;
   }
   option {
     background: transparent;
@@ -9978,8 +9953,7 @@ select:open + svg {
   }
 }
 #pause {
-  font-size: 12px;
-  padding: 8px 10px;
+  padding-inline: 10px;
   gap: 4px;
 }
 #pause svg {
@@ -9998,41 +9972,14 @@ footer {
   margin-bottom: 10px;
   padding-bottom: 10px;
 }
+.glass-toggle .glass-toggle__label {
+  font: inherit;
+  color: inherit;
+}
 #background-settings > label {
   margin-top: 8px;
   min-height: 24px;
   cursor: pointer;
-}
-#blur {
-  margin: 0;
-  cursor: pointer;
-  accent-color: var(--accent);
-}
-@media (forced-colors: none) {
-  #blur {
-    appearance: none;
-    width: 36px;
-    padding: 3px;
-    border: 1px solid var(--muted);
-    border-radius: 20px;
-    background: var(--tile);
-  }
-  #blur::before {
-    content: "";
-    display: block;
-    width: 14px;
-    height: 14px;
-    border-radius: 50%;
-    background: var(--muted);
-  }
-  #blur:checked {
-    background: var(--accent);
-    border-color: var(--accent);
-  }
-  #blur:checked::before {
-    margin-left: auto;
-    background: var(--solid);
-  }
 }
 #blur-options {
   margin-top: 6px;
@@ -10068,10 +10015,11 @@ footer {
 .swatch input,
 #colour-code,
 .axes input {
+  font: inherit;
   text-align: center;
   background: var(--tile);
   border: 1px solid var(--rim);
-  border-radius: 8px;
+  border-radius: var(--gl-radius-input, 8px);
 }
 .swatch input {
   height: 32px;
@@ -10100,7 +10048,7 @@ footer {
 }
 #colour-code,
 .axes input {
-  font: 600 14px monospace;
+  font-variant-numeric: tabular-nums;
   color: var(--muted);
   width: 9ch;
   padding: 6px 2px;
@@ -10130,10 +10078,9 @@ footer {
   align-items: center;
   justify-content: space-between;
   padding: 5px 10px 5px 0;
-  font-size: 13px;
 }
 .point strong {
-  font-weight: 550;
+  font-weight: 500;
 }
 .axes {
   display: flex;
@@ -10143,14 +10090,12 @@ footer {
 .axes input {
   width: 5ch;
   appearance: textfield;
-  font-size: 13px;
 }
 .axes input::-webkit-inner-spin-button {
   appearance: none;
 }
 .point > div button {
-  font-size: 12px;
-  padding: 5px 12px;
+  padding-inline: 12px;
 }
 .pad {
   --rim: var(--line);
@@ -10191,20 +10136,16 @@ footer {
   background-size: 100% 9px;
 }
 #pick-hue {
-  --track: linear-gradient(to right, red, yellow, lime, cyan, blue, magenta, red);
+  --gl-range-track-bg: linear-gradient(to right, red, yellow, lime, cyan, blue, magenta, red);
 }
 #pick-sat {
-  --track: linear-gradient(to right, #808080, hsl(var(--h) 100% 50%));
+  --gl-range-track-bg: linear-gradient(to right, #808080, hsl(var(--h) 100% 50%));
 }
 #pick-light {
-  --track: linear-gradient(to right, black, hsl(var(--h) var(--s) 50%), white);
+  --gl-range-track-bg: linear-gradient(to right, black, hsl(var(--h) var(--s) 50%), white);
 }
 .choice label {
   flex: 1;
-}
-.choice select {
-  font-size: 13px;
-  padding-block: 6px;
 }
 #ranges > .bounds,
 #ranges > .full {
@@ -10212,36 +10153,53 @@ footer {
 }
 label,
 legend {
-  font-weight: 550;
-  font-size: 13px;
+  font-weight: 500;
 }
 output {
   color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
 
+.slider-head {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+.slider-head label {
+  margin-right: auto;
+}
+.slider-head .glass-input {
+  width: 6ch;
+  height: 28px;
+  padding: 0 4px;
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  appearance: textfield;
+  color: inherit;
+}
+.slider-head .glass-input::-webkit-inner-spin-button {
+  appearance: none;
+}
+.glass-range {
+  width: 100%;
+  margin: 0;
+}
 @supports (color: color-mix(in srgb, white, transparent)) {
   .track,
-  input[type="range"],
   .pad {
     --line: color-mix(in srgb, var(--ink) 62%, transparent);
   }
 }
-.track,
-input[type="range"] {
+.track {
   background:
     var(--track) center / 100% 4px no-repeat,
     linear-gradient(var(--line) 0 0) center / 100% 2px no-repeat;
 }
-input[type="range"] {
-  --track: linear-gradient(to right, var(--accent) var(--fill), transparent var(--fill));
-  width: 100%;
+.track input {
   appearance: none;
-  display: block;
-  height: 24px;
   margin: 0;
-  cursor: pointer;
-  accent-color: var(--accent);
+  height: 24px;
 }
 
 /* Offset the two handles by one thumb width at equal values. */
@@ -10249,8 +10207,7 @@ input[type="range"] {
   display: flex;
   align-items: center;
   gap: 5px;
-  font-size: 13px;
-  font-weight: 550;
+  font-weight: 500;
   color: var(--muted);
 }
 .bounds-head span:first-child {
@@ -10262,7 +10219,7 @@ input[type="range"] {
   gap: 1px;
   background: var(--tile);
   border: 1px solid var(--line);
-  border-radius: 7px;
+  border-radius: var(--gl-radius-input, 7px);
   cursor: text;
 }
 .bounds-head label:focus-within {
@@ -10354,7 +10311,7 @@ input::-webkit-outer-spin-button {
   cursor: grab;
 }
 
-input::-webkit-slider-thumb {
+.track input::-webkit-slider-thumb {
   appearance: none;
   background: var(--accent);
   border: 2px solid var(--solid);
@@ -10364,7 +10321,7 @@ input::-webkit-slider-thumb {
   height: 16px;
 }
 
-input::-moz-range-thumb {
+.track input::-moz-range-thumb {
   background: var(--accent);
   border: 2px solid var(--solid);
   width: 12px;
@@ -10390,14 +10347,6 @@ legend {
 .curve-option {
   width: fit-content;
   margin-left: auto;
-  cursor: pointer;
-  font-size: 12px;
-}
-.curve-option input {
-  margin: 0;
-  width: 16px;
-  height: 16px;
-  accent-color: var(--accent);
   cursor: pointer;
 }
 #shapes {
@@ -10432,41 +10381,34 @@ legend {
 #shapes [aria-disabled="true"] {
   cursor: not-allowed;
 }
-footer button {
+footer .glass-btn {
   flex: 1;
-  height: 40px;
-  font-size: 13px;
-  padding: 0 6px;
+  min-width: 0;
+  padding-inline: 6px;
   gap: 5px;
-  font-weight: 650;
+  color: inherit;
 }
 
-.primary,
-#reset {
-  --glasskit-preset-tint: color-mix(in srgb, var(--action) 38%, var(--solid) 62%);
-  color: var(--ink);
-  border-radius: 11px;
+.glass-btn {
+  font: 600 var(--gl-font-size-sm, 15px)/1.2 var(--gl-font-family);
+  color: inherit;
+  border: 1px solid var(--gl-border-medium, var(--line));
+  box-shadow: var(--gl-shadow-btn), var(--gl-inset-strong);
+  transition-property: background-color, border-color, box-shadow, transform;
+}
+.primary {
+  --glasskit-preset-tint: var(--gl-color-primary-surface);
 }
 #reset {
-  --glasskit-preset-tint: color-mix(in srgb, var(--reset) 30%, var(--solid) 70%);
-}
-.primary:enabled:hover,
-#reset:enabled:hover {
-  border-color: currentColor;
+  --glasskit-preset-tint: var(--gl-btn-danger-tint, var(--gl-color-error-surface));
 }
 @layer fallback {
-  .primary,
-  #reset {
-    background-color: var(--glasskit-preset-tint);
-  }
+  .glass-btn,
   .glass-pill {
     background-color: var(--solid);
   }
-}
-@media (prefers-reduced-transparency: reduce) {
-  .primary,
-  #reset {
-    background-color: var(--glasskit-preset-tint);
+  .glass-btn {
+    min-height: 36px;
   }
 }
 button:disabled {
@@ -10480,7 +10422,7 @@ dialog.glass-card--glow {
   width: min(510px, 100% - 28px);
   max-height: calc(100% - 28px);
   padding: 22px;
-  border-radius: 24px;
+  border-radius: var(--gl-radius-card, 20px);
 }
 dialog::backdrop {
   background: var(--scrim);
@@ -10530,11 +10472,14 @@ dialog::backdrop {
 #export-status {
   margin: 8px 0;
   color: var(--muted);
-  font-size: 13px;
 }
 @media (max-width: 385px) {
-  footer button {
-    font-size: 12px;
+  #export-dialog footer {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  #copy {
+    grid-column: 1 / -1;
   }
   #panel footer svg {
     display: none;
@@ -10573,19 +10518,13 @@ dialog::backdrop {
 @media (max-width: 345px) {
   #panel {
     padding: 12px;
+    font-size: 14px;
   }
   #ranges {
     column-gap: 10px;
   }
-  #ranges label,
-  #shapes button {
-    font-size: 11px;
-  }
   #pause span {
     display: none;
-  }
-  select {
-    font-size: 15px;
   }
 }
 
@@ -10594,7 +10533,7 @@ dialog::backdrop {
   width: fit-content;
   margin: 12px auto -4px;
   color: var(--muted);
-  font-size: 11px;
+  font-size: 12px;
   text-decoration: none;
 }
 #version:hover,
@@ -10630,6 +10569,7 @@ dialog::backdrop {
 
 @media (any-pointer: coarse) {
   /* Keep iOS from zooming into small editable fields. */
+  .slider-head .glass-input,
   .bounds input[type="number"],
   .axes input,
   .swatch input,
@@ -10647,6 +10587,10 @@ dialog::backdrop {
 }
 
 @media (forced-colors: active) {
+  .glass-range {
+    background: linear-gradient(GrayText 0 0) center / 100% 2px no-repeat;
+    --gl-range-track-bg: GrayText;
+  }
   /* The track and position marker are drawn with gradients. */
   .track,
   input[type="range"],

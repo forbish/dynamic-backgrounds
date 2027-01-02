@@ -6,7 +6,7 @@ This file tracks the gallery (`preview`). Each background has its own changelog.
 
 ## [1.2.5] - 2027-01-02
 
-- Use GlassKitPreset 2 with ivory and espresso surfaces and amber actions.
+- Use GlassKitPreset 2 with cool blue surfaces, consistent controls and editable slider values.
 - Link the whole gallery version pill to the repository and respect reduced motion for the GitHub icon.
 
 ## [1.2.4] - 2027-01-02

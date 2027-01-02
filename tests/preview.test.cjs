@@ -149,11 +149,11 @@ test("Pages keeps glass controls solid when the preset request fails", async (t)
     return route.abort();
   });
   await visit(page, "gradient-ribbons?theme=light");
-  for (const solid of ["rgb(255, 243, 219)", "rgb(57, 35, 18)"]) {
+  for (const solid of ["rgb(245, 249, 252)", "rgb(23, 36, 50)"]) {
     const colors = await page
-      .locator(".glass-card--glow:not(.primary, #reset), #theme")
+      .locator(".glass-card--glow, #theme")
       .evaluateAll((cards) => cards.map((card) => getComputedStyle(card).backgroundColor));
-    assert.deepEqual(colors, Array(6).fill(solid));
+    assert.deepEqual(colors, Array(16).fill(solid));
     await page.click("#theme");
   }
   assert.equal(requests, 1);
@@ -183,7 +183,15 @@ test("GlassKitPreset scales the panel and nested picker and respects transparenc
   for (const width of [800, 390]) {
     await page.setViewportSize({ width, height: 844 });
     const { cards, picker } = await filters();
-    assert.equal(cards.length, 9);
+    assert.equal(cards.length, 15);
+    assert.equal(await page.locator(".picker > svg").count(), 0);
+    assert.equal(await page.locator("#panel footer .glass-btn--sm").count(), 3);
+    assert.deepEqual(
+      await page.locator("#panel, dialog.glass-card, .signature").evaluateAll((nodes) =>
+        nodes.map((node) => getComputedStyle(node).borderRadius)
+      ),
+      ["20px", "20px", "20px", "999px"]
+    );
     const signature = await page.locator(".signature").boundingBox();
     const panel = await page.locator("#panel").boundingBox();
     assert.ok(Math.abs(signature.x + signature.width / 2 - width / 2) < 1);
@@ -195,9 +203,27 @@ test("GlassKitPreset scales the panel and nested picker and respects transparenc
     assert.match(await link.innerText(), /^forbish\/dynamic-backgrounds - v\d+\.\d+\.\d+$/);
     const tint = (selector = "#panel") =>
       page.locator(selector).evaluate((p) => getComputedStyle(p).backgroundColor);
-    assert.notEqual(await tint("#export"), await tint("#reset"));
+    async function checkActions(info) {
+      assert.equal(await page.locator("#panel").evaluate((panel) =>
+        getComputedStyle(panel).getPropertyValue("--gl-color-info").trim()
+      ), info);
+      const fonts = await page.locator("#pause, footer button, .slider-head label, .glass-toggle__label")
+        .evaluateAll((items) => items.map((item) => {
+          const style = getComputedStyle(item);
+          return [style.fontFamily, style.fontSize].join(" ");
+        }));
+      assert.equal(new Set(fonts).size, 1);
+      assert.notEqual(await tint("#reset"), await tint("#export"));
+      await page.waitForFunction(() =>
+        getComputedStyle(document.querySelector("#shuffle")).backgroundColor ===
+        getComputedStyle(document.querySelector("#panel")).backgroundColor
+      );
+      assert.ok(await page.locator("#panel footer button svg").evaluateAll((icons) =>
+        icons.every((icon) => getComputedStyle(icon).stroke === getComputedStyle(icon.parentElement).color)
+      ));
+    }
+    await checkActions("#aef7ff");
     assert.equal(await tint("#theme"), "rgba(255, 176, 32, 0.26)");
-    assert.equal(await tint(), "rgba(255, 195, 74, 0.21)");
     for (const filter of cards) {
       assert.match(filter, /^blur\((10|2\.5)px\)/);
       assert.ok(filter.includes("brightness(1.01) saturate(2)"));
@@ -207,9 +233,8 @@ test("GlassKitPreset scales the panel and nested picker and respects transparenc
     const dark = await page.locator("#panel").evaluate((panel) => getComputedStyle(panel).backdropFilter);
     assert.ok(dark.startsWith("blur(10px)"));
     assert.ok(dark.includes("brightness(0.6767) saturate(2)"));
-    assert.equal(await tint(), "rgba(66, 32, 5, 0.26)");
     assert.equal(await tint("#theme"), "rgba(107, 61, 190, 0.3)");
-    assert.notEqual(await tint("#export"), await tint("#reset"));
+    await checkActions("#00618c");
     await page.click("#theme");
   }
   const session = await page.context().newCDPSession(page);
@@ -254,7 +279,11 @@ test("a held key previews each step and saves the final value when released", as
 test("Kaleidoscope caps older blur bookmarks and retains quarter pixels", async (t) => {
   const page = await gallery(t, "kaleidoscope?theme=light&folds=14&layers=20&blur=24");
   assert.equal(await page.inputValue("#blur-radius"), "3");
-  await page.fill("#blur-radius", "1.25");
+  const field = page.locator("#blur-options .glass-input");
+  assert.equal(await field.inputValue(), "3");
+  await field.fill("1.25");
+  await field.press("Tab");
+  assert.equal(await page.inputValue("#blur-radius"), "1.25");
   await page.reload();
   assert.equal(await page.inputValue("#blur-radius"), "1.25");
 });
