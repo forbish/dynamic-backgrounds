@@ -149,18 +149,26 @@ test("Pages keeps glass controls solid when the preset request fails", async (t)
     return route.abort();
   });
   await visit(page, "gradient-ribbons?theme=light");
-  for (const solid of ["rgb(238, 237, 248)", "rgb(38, 29, 60)"]) {
+  for (const solid of ["rgb(245, 249, 252)", "rgb(23, 36, 50)"]) {
     const colors = await page
-      .locator(".glass-card--glow")
+      .locator(".glass-card--glow, #theme")
       .evaluateAll((cards) => cards.map((card) => getComputedStyle(card).backgroundColor));
-    assert.deepEqual(colors, Array(6).fill(solid));
+    assert.deepEqual(colors, Array(16).fill(solid));
     await page.click("#theme");
   }
   assert.equal(requests, 1);
 });
 
 test("GlassKitPreset scales the panel and nested picker and respects transparency preferences", async (t) => {
-  const page = await gallery(t, "gradient-ribbons?theme=light");
+  const page = await open(t);
+  const requests = [];
+  page.on("request", (request) => {
+    if (request.url().endsWith("/glasskit-preset.css")) requests.push(request.url());
+  });
+  await visit(page, "gradient-ribbons?theme=light");
+  const preset = page.locator('link[href$="/glasskit-preset.css"]');
+  assert.deepEqual(requests, [await preset.getAttribute("href")]);
+  assert.ok(await preset.evaluate((link) => link.sheet !== null));
   const filters = () =>
     page.evaluate(() => {
       const cards = [...document.querySelectorAll(".glass-card--glow")].map(
@@ -172,34 +180,61 @@ test("GlassKitPreset scales the panel and nested picker and respects transparenc
       ).backdropFilter;
       return { cards, picker };
     });
-  for (const [width, blur] of [
-    [800, 10],
-    [390, 5],
-  ]) {
+  for (const width of [800, 390]) {
     await page.setViewportSize({ width, height: 844 });
     const { cards, picker } = await filters();
-    assert.equal(cards.length, 6);
+    assert.equal(cards.length, 15);
+    assert.equal(await page.locator(".picker > svg").count(), 0);
+    assert.equal(await page.locator("#panel footer .glass-btn--sm").count(), 3);
+    assert.deepEqual(
+      await page.locator("#panel, dialog.glass-card, .signature").evaluateAll((nodes) =>
+        nodes.map((node) => getComputedStyle(node).borderRadius)
+      ),
+      ["20px", "20px", "20px", "999px"]
+    );
     const signature = await page.locator(".signature").boundingBox();
     const panel = await page.locator("#panel").boundingBox();
     assert.ok(Math.abs(signature.x + signature.width / 2 - width / 2) < 1);
     assert.equal(844 - signature.y - signature.height, 16);
     assert.ok(signature.y >= panel.y + panel.height);
-    assert.equal(await page.getAttribute(".signature a", "href"), "https://github.com/forbish");
-    const tint = () => page.locator("#panel").evaluate((p) => getComputedStyle(p).backgroundColor);
-    assert.equal(await tint(), "rgba(250, 247, 255, 0.17)");
-    for (const filter of cards) {
-      assert.ok(filter.startsWith(`blur(${blur}px)`));
-      assert.ok(filter.includes("brightness(1.2) saturate(1.5)"));
+    const link = page.locator(".signature a");
+    assert.equal(await link.getAttribute("href"), "https://github.com/forbish/dynamic-backgrounds");
+    assert.deepEqual(await link.boundingBox(), signature);
+    assert.match(await link.innerText(), /^forbish\/dynamic-backgrounds - v\d+\.\d+\.\d+$/);
+    const tint = (selector = "#panel") =>
+      page.locator(selector).evaluate((p) => getComputedStyle(p).backgroundColor);
+    async function checkActions(info) {
+      assert.equal(await page.locator("#panel").evaluate((panel) =>
+        getComputedStyle(panel).getPropertyValue("--gl-color-info").trim()
+      ), info);
+      const fonts = await page.locator("#pause, footer button, .slider-head label, .glass-toggle__label")
+        .evaluateAll((items) => items.map((item) => {
+          const style = getComputedStyle(item);
+          return [style.fontFamily, style.fontSize].join(" ");
+        }));
+      assert.equal(new Set(fonts).size, 1);
+      assert.notEqual(await tint("#reset"), await tint("#export"));
+      await page.waitForFunction(() =>
+        getComputedStyle(document.querySelector("#shuffle")).backgroundColor ===
+        getComputedStyle(document.querySelector("#panel")).backgroundColor
+      );
+      assert.ok(await page.locator("#panel footer button svg").evaluateAll((icons) =>
+        icons.every((icon) => getComputedStyle(icon).stroke === getComputedStyle(icon.parentElement).color)
+      ));
     }
-    assert.ok(picker.startsWith(`blur(${blur / 2}px)`));
+    await checkActions("#aef7ff");
+    assert.equal(await tint("#theme"), "rgba(255, 176, 32, 0.26)");
+    for (const filter of cards) {
+      assert.match(filter, /^blur\((10|2\.5)px\)/);
+      assert.ok(filter.includes("brightness(1.01) saturate(2)"));
+    }
+    assert.ok(picker.startsWith("blur(2.5px)"));
     await page.click("#theme");
-    const dark = await page.locator("#panel").evaluate((panel) => {
-      const style = getComputedStyle(panel);
-      return [style.backgroundImage, style.backdropFilter];
-    });
-    assert.match(dark[0], /^linear-gradient\(rgba\(0, 0, 0, 0\.6\)/);
-    assert.ok(dark[1].includes("brightness(0.804)"));
-    assert.equal(await tint(), "rgba(24, 17, 43, 0.18)");
+    const dark = await page.locator("#panel").evaluate((panel) => getComputedStyle(panel).backdropFilter);
+    assert.ok(dark.startsWith("blur(10px)"));
+    assert.ok(dark.includes("brightness(0.6767) saturate(2)"));
+    assert.equal(await tint("#theme"), "rgba(107, 61, 190, 0.3)");
+    await checkActions("#00618c");
     await page.click("#theme");
   }
   const session = await page.context().newCDPSession(page);
@@ -244,7 +279,11 @@ test("a held key previews each step and saves the final value when released", as
 test("Kaleidoscope caps older blur bookmarks and retains quarter pixels", async (t) => {
   const page = await gallery(t, "kaleidoscope?theme=light&folds=14&layers=20&blur=24");
   assert.equal(await page.inputValue("#blur-radius"), "3");
-  await page.fill("#blur-radius", "1.25");
+  const field = page.locator("#blur-options .glass-input");
+  assert.equal(await field.inputValue(), "3");
+  await field.fill("1.25");
+  await field.press("Tab");
+  assert.equal(await page.inputValue("#blur-radius"), "1.25");
   await page.reload();
   assert.equal(await page.inputValue("#blur-radius"), "1.25");
 });

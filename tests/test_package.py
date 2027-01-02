@@ -45,14 +45,14 @@ class DistributionTests(unittest.TestCase):
     def test_gallery_signature_matches_its_release(self):
         version, _ = package.metadata("preview")
         page = (package.ROOT / "index.html").read_text(encoding="utf8")
-        self.assertIn(f"<span>- v{version}</span>", page)
+        self.assertIn(f"<span>forbish/dynamic-backgrounds - v{version}</span>", page)
 
     def test_gallery_uses_one_intact_preset(self):
         css = (package.ROOT / "preview.css").read_bytes()
         header, bundle = css.split(b"@layer glasskit-preset {\n")
         upstream, _ = bundle.split(b"}\n\n/* Dynamic Backgrounds gallery */")
         digest = hashlib.sha256(upstream).hexdigest().encode()
-        self.assertIn(b"package/dist/glasskit-preset.css SHA-256: " + digest, header)
+        self.assertIn(b"dist/glasskit-preset.css SHA-256: " + digest, header)
         self.assertEqual(css.count(b"/* GlassKitPreset\n"), 1)
         self.assertNotIn(b"@import ", css)
 

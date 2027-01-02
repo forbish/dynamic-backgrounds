@@ -368,6 +368,7 @@
     const box = document.createElement("div");
     box.className = "picker";
     const select = document.createElement("select");
+    select.className = "glass-select glass-select--popup";
     select.id = label.htmlFor = "control-" + key;
     for (const [value, text] of Object.entries(range.options)) {
       const option = new Option(text, value);
@@ -386,7 +387,7 @@
       layoutControls();
       apply();
     };
-    box.append(select, picker.nextElementSibling.cloneNode(true));
+    box.append(select);
     row.append(label, box);
     return row;
   }
@@ -526,7 +527,7 @@
     row.innerHTML = `
       <div><strong></strong>
         <div class="axes"><label>X<input type="number"></label><label>Y<input type="number"></label></div>
-        <button type="button">Centre</button>
+        <button type="button" class="glass-btn glass-btn--auto glass-btn--sm glass-card--glow">Centre</button>
       </div>
       <button type="button" class="pad"><span></span></button>`;
     row.querySelector("strong").textContent = range.label;
@@ -720,20 +721,37 @@
     return true;
   }
 
-  function showSlider(input, output, unit) {
-    const percent = (100 * (input.valueAsNumber - input.min)) / (input.max - input.min);
-    input.style.setProperty("--fill", percent + "%");
-    output.value = input.value + (unit || "");
-    input.setAttribute("aria-valuetext", output.value);
+  function sliderValue(input, header, unit = "") {
+    const field = document.createElement("input");
+    field.className = "glass-input";
+    field.type = "number";
+    field.setAttribute("aria-label", header.textContent + " value" + (unit ? " in " + unit : ""));
+    for (const key of ["min", "max", "step"]) field[key] = input[key];
+    header.append(field, unit);
+    field.onchange = () => {
+      if (!field.value) {
+        field.value = input.value;
+        return;
+      }
+      input.value = field.value;
+      input.oninput();
+      input.onchange();
+    };
+    return () => {
+      field.value = input.value;
+      input.setAttribute("aria-valuetext", input.value + unit);
+    };
   }
 
   function slider(key, range, fixed) {
     if (Array.isArray(range.value) && fixed === undefined) return bounds(key, range);
     const row = document.createElement("div");
     const label = document.createElement("label");
-    const output = document.createElement("output");
+    const header = document.createElement("div");
+    header.className = "slider-head";
     const input = document.createElement("input");
     input.type = "range";
+    input.className = "glass-range";
     input.setAttribute("aria-label", range.label);
     input.id = label.htmlFor = "control-" + key;
     input.min = range.min;
@@ -742,13 +760,14 @@
     const raw = params.get(key);
     input.value = fixed ?? (/^-?\d+(?:\.\d+)?$/.test(raw) ? raw : range.value);
     label.textContent = range.label;
-    label.append(output);
-    row.append(label, input);
+    header.append(label);
+    const sync = sliderValue(input, header, range.unit);
+    row.append(header, input);
 
     function read() {
       const value = input.valueAsNumber;
       values[key] = fixed === undefined ? value : [value, value];
-      showSlider(input, output, range.unit);
+      sync();
     }
     read();
     input.oninput = () => {
@@ -959,10 +978,10 @@
   function backgroundBlur() {
     const enabled = $("#blur");
     const radius = Object.assign($("#blur-radius"), DynamicBackgrounds.blur);
-    const output = $("#blur-options output");
+    const sync = sliderValue(radius, $("#blur-options .slider-head"), "px");
     function render() {
       $("#blur-options").hidden = !enabled.checked;
-      showSlider(radius, output, "px");
+      sync();
       frame.style.setProperty("--wallpaper-blur", radius.value + "px");
       frame.toggleAttribute("data-wallpaper-blur", enabled.checked);
     }
@@ -1012,8 +1031,7 @@
     if (
       event.key === "Escape" &&
       !panel.hidden &&
-      !dialog.open &&
-      !colours.open &&
+      !document.querySelector("dialog[open]") &&
       !(CSS.supports("selector(:open)") && panel.querySelector("select:open"))
     ) {
       setPanel(false);

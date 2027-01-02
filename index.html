@@ -35,21 +35,21 @@
           <circle cx="10" cy="18" r="2" />
         </svg>
       </button>
-      <button class="glass-card glass-card--glow" id="theme" type="button" aria-label="Switch theme">
+      <button class="glass-pill glasskit-theme-switch" id="theme" type="button" aria-label="Switch theme">
         <svg viewBox="0 0 24 24" aria-hidden="true">
-          <g id="sun">
+          <g id="sun" class="sun">
             <circle cx="12" cy="12" r="4" />
             <path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5" />
           </g>
-          <path id="moon" d="M21 13A9 9 0 0 1 11 3a9 9 0 1 0 10 10Z" />
+          <path id="moon" class="moon" d="M21 13A9 9 0 0 1 11 3a9 9 0 1 0 10 10Z" />
         </svg>
       </button>
     </div>
 
-    <section id="panel" class="glass-card glass-card--glow" aria-label="Wallpaper settings">
+    <section id="panel" class="glasskit-sliders glasskit-scrollbar glass-card glass-card--glow" aria-label="Wallpaper settings">
       <header>
         <div class="picker">
-          <select id="wallpaper" aria-label="Wallpaper">
+          <select class="glass-select glass-select--popup" id="wallpaper" aria-label="Wallpaper">
             <option value="shape-canvas" data-sections="scale palette">Shape Canvas</option>
             <option value="shape-field" data-sections="scale palette">Shape Field</option>
             <option value="shape-bokeh" data-sections="scale starburst palette">Shape Bokeh</option>
@@ -59,9 +59,8 @@
             </option>
             <option value="kaleidoscope" data-sections="scale palette" data-script-only>Kaleidoscope</option>
           </select>
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
         </div>
-        <button id="pause" type="button" aria-pressed="false" hidden>
+        <button id="pause" class="glass-btn glass-btn--auto glass-btn--sm glass-card--glow" type="button" aria-pressed="false" hidden>
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path id="pause-icon" d="M8 5v14m8-14v14" />
             <path id="play-icon" d="m7 4 12 8-12 8Z" />
@@ -72,44 +71,46 @@
       <div id="tuning" hidden>
         <section id="background-settings" aria-label="Background">
           <div id="background-colours"></div>
-          <label>
-            Background blur
-            <input id="blur" type="checkbox" role="switch" aria-controls="blur-options" />
+          <label class="glass-toggle">
+            <input class="glass-toggle__input" id="blur" type="checkbox" role="switch" aria-controls="blur-options" />
+            <span class="glass-toggle__track"><span class="glass-toggle__thumb"></span></span>
+            <span class="glass-toggle__label">Background blur</span>
           </label>
           <div id="blur-options" hidden>
-            <label for="blur-radius">Radius <output for="blur-radius"></output></label>
-            <input id="blur-radius" type="range" />
+            <div class="slider-head"><label for="blur-radius">Radius</label></div>
+            <input id="blur-radius" class="glass-range" type="range" />
           </div>
         </section>
         <div id="ranges"></div>
         <fieldset>
           <legend>Shapes</legend>
-          <label class="curve-option" hidden>
-            <input type="checkbox" id="curved" />
-            Use arcs and bends
+          <label class="curve-option glass-toggle" hidden>
+            <input class="glass-toggle__input" id="curved" type="checkbox" role="switch" />
+            <span class="glass-toggle__track"><span class="glass-toggle__thumb"></span></span>
+            <span class="glass-toggle__label">Use arcs and bends</span>
           </label>
           <div id="shapes"></div>
         </fieldset>
       </div>
       <footer>
-        <button type="button" id="reset" hidden>
+        <button type="button" class="glass-btn glass-btn--auto glass-btn--sm glass-card--glow" id="reset" hidden>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5v6h6M3 11a9 9 0 1 1 2 7" /></svg>
           Reset
         </button>
-        <button type="button" id="shuffle" title="Generate a new arrangement with the current settings">
+        <button type="button" id="shuffle" class="glass-btn glass-btn--auto glass-btn--sm glass-card--glow" title="Generate a new arrangement with the current settings">
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path d="M3 11a9 9 0 0 1 15.4-5.4L21 8m0-5v5h-5M21 13a9 9 0 0 1-15.4 5.4L3 16m0 5v-5h5" />
           </svg>
           Reload
         </button>
-        <button type="button" id="export" class="primary" disabled aria-haspopup="dialog">
+        <button type="button" id="export" class="primary glass-btn glass-btn--auto glass-btn--sm glass-card--glow" disabled aria-haspopup="dialog">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7-5 5 5 5m10-10 5 5-5 5m-3-13-4 16" /></svg>
           Export
         </button>
       </footer>
       <a id="version" target="_blank" rel="noopener noreferrer"></a>
     </section>
-    <dialog id="colour-dialog" class="glass-card glass-card--glow" aria-labelledby="colour-title">
+    <dialog id="colour-dialog" class="glasskit-sliders glass-card glass-card--glow glasskit-scrollbar" aria-labelledby="colour-title">
       <header>
         <span id="colour-chip"></span>
         <h2 id="colour-title"></h2>
@@ -124,21 +125,21 @@
         />
       </header>
       <label for="pick-hue">Hue<output></output></label>
-      <input id="pick-hue" type="range" max="360" />
+      <input id="pick-hue" class="glass-range" type="range" max="360" />
       <label for="pick-sat">Saturation<output></output></label>
-      <input id="pick-sat" type="range" />
+      <input id="pick-sat" class="glass-range" type="range" />
       <label for="pick-light">Lightness<output></output></label>
-      <input id="pick-light" type="range" />
+      <input id="pick-light" class="glass-range" type="range" />
       <section id="palette-controls" aria-label="Whole palette"></section>
       <footer>
-        <button id="colour-cancel" type="button">Cancel</button>
-        <button id="colour-done" type="button" class="primary">Done</button>
+        <button id="colour-cancel" class="glass-btn glass-btn--auto glass-btn--sm glass-card--glow" type="button">Cancel</button>
+        <button id="colour-done" type="button" class="primary glass-btn glass-btn--auto glass-btn--sm glass-card--glow">Done</button>
       </footer>
     </dialog>
-    <dialog id="export-dialog" class="glass-card glass-card--glow" aria-labelledby="export-title">
+    <dialog id="export-dialog" class="glass-card glass-card--glow glasskit-scrollbar" aria-labelledby="export-title">
       <header>
         <h2 id="export-title">Export wallpaper</h2>
-        <button type="button" id="close" aria-label="Close export">
+        <button type="button" id="close" class="glass-btn glass-btn--auto glass-btn--sm glass-card--glow" aria-label="Close export">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg>
         </button>
       </header>
@@ -152,12 +153,12 @@
       <textarea id="snippet" readonly spellcheck="false" aria-label="HTML embed code"></textarea>
       <p id="export-status" role="status"></p>
       <footer>
-        <button type="button" id="download">
+        <button type="button" id="download" class="glass-btn glass-btn--auto glass-btn--sm glass-card--glow">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4" /></svg>
           Save HTML
         </button>
-        <button type="button" id="copy-link">Copy link</button>
-        <button type="button" id="copy" class="primary">
+        <button type="button" id="copy-link" class="glass-btn glass-btn--auto glass-btn--sm glass-card--glow">Copy link</button>
+        <button type="button" id="copy" class="primary glass-btn glass-btn--auto glass-btn--sm glass-card--glow">
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <rect x="8" y="8" width="12" height="13" rx="2" />
             <path d="M15 5V3H4v13h1" />
@@ -166,16 +167,15 @@
         </button>
       </footer>
     </dialog>
-    <div class="glass-card glass-card--glow signature" role="contentinfo">
-      <a href="https://github.com/forbish">
+    <div class="signature glass-card glass-card--glow glasskit-signature" role="contentinfo">
+      <a href="https://github.com/forbish/dynamic-backgrounds" tabindex="0">
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path
             d="M10.226 17.284c-2.965-.36-5.054-2.493-5.054-5.256 0-1.123.404-2.336 1.078-3.144-.292-.741-.247-2.314.09-2.965.898-.112 2.111.36 2.83 1.01.853-.269 1.752-.404 2.853-.404 1.1 0 1.999.135 2.807.382.696-.629 1.932-1.1 2.83-.988.315.606.36 2.179.067 2.942.72.854 1.101 2 1.101 3.167 0 2.763-2.089 4.852-5.098 5.234.763.494 1.28 1.572 1.28 2.807v2.336c0 .674.561 1.056 1.235.786 4.066-1.55 7.255-5.615 7.255-10.646C23.5 6.188 18.334 1 11.978 1 5.62 1 .5 6.188.5 12.545c0 4.986 3.167 9.12 7.435 10.669.606.225 1.19-.18 1.19-.786V20.63a2.9 2.9 0 0 1-1.078.224c-1.483 0-2.359-.808-2.987-2.313-.247-.607-.517-.966-1.034-1.033-.27-.023-.359-.135-.359-.27 0-.27.45-.471.898-.471.652 0 1.213.404 1.797 1.235.45.651.921.943 1.483.943.561 0 .92-.202 1.437-.719.382-.381.674-.718.944-.943"
           />
         </svg>
-        @forbish
+        <span>forbish/dynamic-backgrounds - v1.2.5</span>
       </a>
-      <span>- v1.2.4</span>
     </div>
   </body>
 </html>

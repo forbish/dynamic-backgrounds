@@ -204,9 +204,9 @@ def versioned(path, digest):
 
 def online_preset(output):
     """Only Pages uses the CDN. Source and gallery ZIPs remain self-contained."""
-    url = "https://cdn.jsdelivr.net/gh/forbish/GlassKitPreset@v1.0.1/dist/glasskit-preset.css"
+    url = "https://cdn.jsdelivr.net/gh/forbish/GlassKitPreset@v2.0.0/dist/glasskit-preset.css"
     integrity = (
-        "sha384-u9WnVvTcvI5bMosV7WUTvQ9EM73J3kvPrzSLzIv8+v7MLd3of4tkbDWfVFAv6knz"
+        "sha384-/bjfObRDYEIxwA7tFV+e7+pP0sJmrkKaLrBJDJwKKvDDBDPIHFc/YNC2XwYnmk1H"
     )
     sheet = output / "preview.css"
     _, bundle = sheet.read_bytes().split(b"@layer glasskit-preset {\n")

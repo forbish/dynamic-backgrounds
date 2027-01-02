@@ -29,9 +29,9 @@ Browser tests stage the gallery in a temporary folder and simulate CDN pins loca
 
 Renovate reads GlassKitPreset’s `cdn.json` and updates the URL and SHA-384 together in `scripts/package.py`. Pages uses the same URL for the stylesheet and CSP. Renovate checks weekly on Monday UTC. Stable minor and patch PRs can merge after required checks pass. Review majors and digest-only changes manually. If the CSS bytes change, refresh the offline bundle in that PR before merging. The package test checks parity.
 
-Keep v1.0.1 until the v2 release and its shared verifier are reviewed. For v2 and later, use the standalone stylesheet. The protected-base check matches the offline bytes against the immutable release asset’s size and SHA-256, the exact jsDelivr response and the Pages SRI. It never downloads a package. Keep the release and CSS digest in the offline header and retain both licences.
+For v2 and later, run `python -I -B .github/scripts/verify-preset.py` with Node 26. The protected check verifies the supplier CLI against a pinned commit and SHA-256 before running it. The CLI compares the immutable release metadata with the jsDelivr stylesheet. The gallery checks its offline CSS against the same SHA-384. No package download is needed.
 
-For historical v1.0.1, the header of `preview.css` pins the GlassKitPreset release archive and stylesheet hashes. Verify the archive SHA-256 before extracting `package/dist/glasskit-preset.css`. Check the CSS digest, then replace only the contents of the `glasskit-preset` layer with those exact bytes, including both licenses. Keep local controls below the gallery marker. The preset bundles GlassKit and stays out of wallpaper exports.
+Refresh the offline layer in `preview.css` from the standalone CSS asset, retaining both licences. Update the header with its version, URL and SHA-256. Keep gallery styles below the gallery marker. For rollback, restore the URL, integrity and offline layer together. The historical v1.0.1 check accepts only the previously reviewed CSS.
 
 ## Shared background settings
 
