@@ -68,5 +68,15 @@
       "background.js",
       "blur.css"
     ]
+  },
+  "viridian": {
+    "changelog": "viridian/CHANGELOG.md",
+    "paths": [
+      "viridian/index.html",
+      "viridian/viridian.js",
+      "viridian/viridian.css",
+      "background.js",
+      "blur.css"
+    ]
   }
 }

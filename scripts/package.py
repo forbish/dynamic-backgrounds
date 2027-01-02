@@ -17,6 +17,7 @@ STYLED = (
     "shape-bokeh",
     "canyon-flow",
     "gradient-ribbons",
+    "viridian",
 )
 RENDERERS = (*STYLED, "kaleidoscope")
 COMPONENTS = (*RENDERERS, "preview")
