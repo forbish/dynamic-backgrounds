@@ -9303,6 +9303,7 @@ html.iphone-gallery {
   position: absolute;
 }
 .iphone-gallery #panel {
+  --signature-space: max(58px, var(--keyboard-inset, 0px));
   width: min(358px, 100% - var(--right) - max(var(--edge), env(safe-area-inset-left)));
 }
 .iphone-gallery .signature {

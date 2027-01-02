@@ -1253,6 +1253,9 @@
     function position(field) {
       if (leaving || viewport.scale !== 1) return;
       root.style.setProperty("--gallery-height", innerHeight + "px");
+      // Leave enough scroll range for the last field when only the visual viewport shrinks.
+      const inset = innerHeight - viewport.height - viewport.offsetTop;
+      panel.style.setProperty("--keyboard-inset", inset + "px");
       if (scrollY !== 96) window.scrollTo(0, 96);
       if (field !== document.activeElement || !panel.contains(field)) return;
       const bounds = panel.getBoundingClientRect();

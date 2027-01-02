@@ -56,6 +56,27 @@ for (const theme of ["light", "dark"]) {
       });
       assert.deepEqual(result, { focus: true, ring: true, edges: true, offset: 96 }, String(width));
     }
+
+    // A software keyboard can shrink just the visual viewport at the panel's scroll limit.
+    await original.evaluate((el) => {
+      const panel = el.closest("#panel");
+      panel.scrollTop = panel.scrollHeight;
+      Object.defineProperty(visualViewport, "height", { configurable: true, value: 500 });
+      visualViewport.dispatchEvent(new Event("resize"));
+    });
+    await settle(page);
+    const visible = await original.evaluate((el) => {
+      const rect = (el.closest(".bounds-head label") || el).getBoundingClientRect();
+      const panel = el.closest("#panel").getBoundingClientRect();
+      return (
+        el === document.activeElement &&
+        el.matches(":focus-visible") &&
+        rect.top >= panel.top + 5 &&
+        rect.bottom <= Math.min(panel.bottom, visualViewport.height) - 5 &&
+        scrollY === 96
+      );
+    });
+    assert.ok(visible, "last field and focus ring clear the keyboard");
   });
 }
 
