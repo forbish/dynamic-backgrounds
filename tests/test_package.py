@@ -70,6 +70,10 @@ class DistributionTests(unittest.TestCase):
             b"}\n\n/* Dynamic Backgrounds gallery */"
         )[0]
         digest = base64.b64encode(hashlib.sha384(bundle).digest()).decode("ascii")
+        source = Path(package.__file__).read_text(encoding="utf8")
+        self.assertEqual(source.count(f'url = "{url}"'), 1)
+        self.assertEqual(html.lower().count("content-security-policy"), 1)
+        self.assertEqual(html.count("cdn.jsdelivr.net/gh/forbish/GlassKitPreset@"), 2)
         self.assertIn(f"""content="style-src-elem 'self' {url}">""", html)
         self.assertEqual(html.count(f'href="{url}"'), 1)
         self.assertIn(

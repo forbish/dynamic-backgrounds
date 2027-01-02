@@ -40,6 +40,13 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      - name: Verify gallery preset from the protected base
+        shell: bash
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before || github.sha }}
+        run: |
+          git show "$BASE:.github/scripts/verify-preset.py" > "$RUNNER_TEMP/verify-preset.py"
+          python3 -I -B "$RUNNER_TEMP/verify-preset.py"
       - name: Plan component releases from the protected base
         id: plan
         if: github.event_name == 'pull_request' || github.event_name == 'merge_group' || (github.event_name == 'push' && vars.AUTO_RELEASES_ENABLED == 'true')
@@ -262,6 +269,8 @@ jobs:
                           raise ValueError(f"HTTP {response.status}")
                       if response.headers.get_content_type() not in types:
                           raise ValueError("unexpected MIME type")
+                      if url == gallery and "Content-Security-Policy" in response.headers:
+                          raise ValueError("Review unexpected Pages CSP alongside the gallery policy")
                       body = response.read(size + 1)
                       if len(body) != size or hashlib.sha256(body).hexdigest() != digest:
                           raise ValueError("bytes differ from staging")
