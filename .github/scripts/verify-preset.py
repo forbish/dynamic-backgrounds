@@ -4,12 +4,15 @@ import base64
 import hashlib
 import json
 import re
+import subprocess  # nosec B404 - fixed argument list and verified checker
 from contextlib import closing
 from http.client import HTTPSConnection
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 REPO = "forbish/GlassKitPreset"
-CSS = "glasskit-preset.css"
+CHECKER_REV = "ddb270154090307c311cbe7787434574f010fc00"
+CHECKER_SHA256 = "3965b93e660274a804e393062ea162b8433118e3fdd91c615ba10554caf0400c"
 URL = re.compile(
     r'url = "https://cdn\.jsdelivr\.net/gh/forbish/GlassKitPreset@'
     r'(v[1-9][0-9]*(?:\.(?:0|[1-9][0-9]*)){2})/dist/glasskit-preset\.css"'
@@ -20,21 +23,25 @@ LEGACY_SRI = (
 )
 
 
-def fetch(host, path, mime, limit):
-    with closing(HTTPSConnection(host, timeout=15)) as client:
-        client.request("GET", path, headers={"User-Agent": "dynamic-backgrounds"})
+def release_link(version):
+    """Run only the reviewed supplier CLI, outside the candidate checkout."""
+    path = f"/{REPO}/{CHECKER_REV}/scripts/update-subscriber.mjs"
+    with closing(HTTPSConnection("raw.githubusercontent.com", timeout=15)) as client:
+        client.request("GET", path)
         with client.getresponse() as response:
-            if response.status != 200 or response.headers.get_content_type() != mime:
-                raise ValueError("Unexpected preset response")
-            if (
-                mime == "text/css"
-                and response.getheader("Access-Control-Allow-Origin") != "*"
-            ):
-                raise ValueError("Missing anonymous cross-origin access")
-            body = response.read(limit + 1)
-            if not body or len(body) > limit:
-                raise ValueError("Invalid response size")
-            return body
+            if response.status != 200:
+                raise ValueError("Cannot fetch the pinned preset verifier")
+            script = response.read(65536)
+    if hashlib.sha256(script).hexdigest() != CHECKER_SHA256:
+        raise ValueError("Unexpected preset verifier digest")
+    with TemporaryDirectory() as root:
+        checker = Path(root, "update-subscriber.mjs")
+        checker.write_bytes(script)
+        return json.loads(
+            subprocess.check_output(  # nosec B603 B607 - pinned CLI and parsed version
+                ["node", str(checker), "release", version], cwd=root, timeout=90
+            )
+        )
 
 
 def verify(source, sheet):
@@ -63,39 +70,12 @@ def verify(source, sheet):
             raise ValueError("Unreviewed historical preset")
         return
 
-    release = json.loads(
-        fetch(
-            "api.github.com",
-            f"/repositories/1519059948/releases/tags/{tag}",
-            "application/json",
-            262144,
-        )
-    )
-    if (
-        release["url"]
-        != f"https://api.github.com/repos/{REPO}/releases/{release['id']}"
-        or release["tag_name"] != tag
-        or release["immutable"] is not True
-        or release["draft"] is not False
-        or release["prerelease"] is not False
-        or not release["published_at"]
-    ):
-        raise ValueError("Expected the immutable stable preset release")
-    [asset] = [item for item in release["assets"] if item["name"] == CSS]
-    if (
-        asset["state"] != "uploaded"
-        or asset["browser_download_url"]
-        != f"https://github.com/{REPO}/releases/download/{tag}/{CSS}"
-        or type(asset["size"]) is not int
-        or not 0 < asset["size"] == len(css)
-        or asset["digest"] != "sha256:" + digest
-    ):
-        raise ValueError("Standalone CSS metadata disagrees with offline CSS")
-    if (
-        fetch("cdn.jsdelivr.net", f"/gh/{REPO}@{tag}/dist/{CSS}", "text/css", len(css))
-        != css
-    ):
-        raise ValueError("CDN and verified offline CSS disagree")
+    expected = {
+        "href": f"https://cdn.jsdelivr.net/gh/{REPO}@{tag}/dist/glasskit-preset.css",
+        "integrity": integrity,
+    }
+    if release_link(tag[1:]) != expected:
+        raise ValueError("Pages pin differs from the verified supplier release")
 
 
 if __name__ == "__main__":
