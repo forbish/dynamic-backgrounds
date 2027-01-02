@@ -17,10 +17,9 @@ STYLED = (
     "shape-bokeh",
     "canyon-flow",
     "gradient-ribbons",
-    "viridian",
 )
 RENDERERS = (*STYLED, "kaleidoscope")
-COMPONENTS = (*RENDERERS, "preview")
+COMPONENTS = (*RENDERERS, "viridian", "preview")
 RUNTIME = {
     name: [f"{name}/index.html", f"{name}/{name}.js", f"{name}/{name}.css"]
     for name in STYLED
@@ -39,6 +38,10 @@ RUNTIME["preview"] = GALLERY_FILES + [
 ]
 for renderer in RENDERERS:
     RUNTIME[renderer].extend(SHARED)
+# Standalone until the gallery adds its picker entry.
+RUNTIME["viridian"] = [
+    "viridian/index.html", "viridian/viridian.js", "viridian/viridian.css", *SHARED
+]
 NUMBER = r"(?:0|[1-9][0-9]*)"
 VERSION = re.compile(rf"{NUMBER}\.{NUMBER}\.{NUMBER}")
 
@@ -87,7 +90,7 @@ def files(component):
             ["assets/icon.svg", "DEVELOPERS.md", "RELEASING.md", "SECURITY.md"]
         )
         paths.extend(f"assets/{name}.jpg" for name in RENDERERS)
-    for unit in COMPONENTS if component == "preview" else (component,):
+    for unit in (*RENDERERS, "preview") if component == "preview" else (component,):
         for name in ("README.md", "CHANGELOG.md"):
             paths.append((component_root(unit) / name).as_posix())
     return paths
