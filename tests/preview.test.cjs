@@ -10,6 +10,7 @@ require("./preview/rendering.cjs");
 require("./preview/animation.cjs");
 require("./preview/colours.cjs");
 require("./preview/bokeh.cjs");
+require("./preview/iphone.cjs");
 
 test("file bookmarks survive switching, Back and CSS fallback", async (t) => {
   const page = await open(t, { offline: true });

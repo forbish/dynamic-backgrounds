@@ -1230,6 +1230,64 @@
   dialog.addEventListener("close", sampleRanges);
   reduced.addEventListener("change", sampleRanges);
   reduced.addEventListener("change", showPlayback);
+  function extendWallpaper() {
+    const viewport = window.visualViewport;
+    if (
+      self !== top ||
+      !/iPhone/.test(navigator.userAgent) ||
+      navigator.standalone ||
+      !matchMedia("(display-mode: browser)").matches ||
+      !CSS.supports("height", "100lvh") ||
+      !viewport ||
+      getComputedStyle(panel).position !== "fixed" ||
+      getComputedStyle(panel).overflowY !== "auto"
+    )
+      return;
+
+    const root = document.documentElement;
+    $('meta[name="viewport"]').content += ", viewport-fit=cover";
+    root.classList.add("iphone-gallery");
+    let pending;
+    let leaving = false;
+
+    function position(field) {
+      if (leaving || viewport.scale !== 1) return;
+      root.style.setProperty("--gallery-height", innerHeight + "px");
+      if (scrollY !== 96) window.scrollTo(0, 96);
+      if (field !== document.activeElement || !panel.contains(field)) return;
+      const bounds = panel.getBoundingClientRect();
+      const rect = (field.closest(".bounds-head label") || field).getBoundingClientRect();
+      const top = Math.max(bounds.top, viewport.offsetTop) + 6;
+      const bottom = Math.min(bounds.bottom, viewport.offsetTop + viewport.height) - 6;
+      if (rect.top < top) panel.scrollTop += rect.top - top;
+      else if (rect.bottom > bottom) panel.scrollTop += rect.bottom - bottom;
+    }
+
+    function align() {
+      cancelAnimationFrame(pending);
+      if (leaving || viewport.scale !== 1) return;
+      position();
+      const field = document.activeElement;
+      // Safari can reset the document offset after the resize event.
+      pending = requestAnimationFrame(() => {
+        pending = requestAnimationFrame(() => position(field));
+      });
+    }
+
+    window.addEventListener("pagehide", () => {
+      leaving = true;
+    });
+    window.addEventListener("pageshow", () => {
+      leaving = false;
+      align();
+    });
+    window.addEventListener("resize", align);
+    viewport.addEventListener("resize", align);
+    panel.addEventListener("focusin", align);
+    align();
+  }
+
+  window.addEventListener("load", extendWallpaper, { once: true });
   window.addEventListener("hashchange", load);
   load();
 })();
