@@ -4,6 +4,10 @@ This file tracks the gallery (`preview`). Each background has its own changelog.
 
 ## [Unreleased]
 
+## [1.3.0] - 2027-01-02
+
+- Add Viridian to the gallery and export options.
+
 ## [1.2.5] - 2027-01-02
 
 - Use GlassKitPreset 2 with cool blue surfaces, consistent controls and editable slider values.

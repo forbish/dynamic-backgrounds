@@ -163,6 +163,19 @@ async function trackFrames(page) {
   });
 }
 
+test("Viridian restores the same reduced-motion frame after a swirl edit", async (t) => {
+  const page = await open(t);
+  await trackFrames(page);
+  await visit(page, "viridian?seed=15&theme=dark");
+  const frame = page.frames().at(-1);
+  await frame.waitForFunction(() => Number.isInteger(window.frameHash));
+  const start = await frame.evaluate(() => window.frameHash);
+  await page.fill("#control-twist", "0");
+  await frame.waitForFunction((hash) => window.frameHash !== hash, start);
+  await page.fill("#control-twist", "100");
+  await frame.waitForFunction((hash) => window.frameHash === hash, start);
+});
+
 for (const name of ["shape-field", "shape-canvas"]) {
   test(name + " keeps the seeded starting scene after count edits", async (t) => {
     const page = await open(t);

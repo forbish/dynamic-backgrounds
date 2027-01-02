@@ -14,6 +14,13 @@ const {
 } = require("./fixture.cjs");
 
 const presets = {
+  viridian: {
+    key: "twist",
+    value: 115,
+    uniform: "seed",
+    query: "lines=85&glow=125",
+    config: { lines: 85, glow: 125 },
+  },
   "gradient-ribbons": {
     key: "count",
     value: 7,
