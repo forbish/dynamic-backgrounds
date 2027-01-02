@@ -1,12 +1,11 @@
-/* @forbish/glasskit-preset 1.0.1
-   https://github.com/forbish/GlassKitPreset/releases/download/v1.0.1/forbish-glasskit-preset-1.0.1.tgz
-   Archive SHA-256: 5c0f9844cacde6b7bd5695168029e2fc7a520ab025d3dfe36e043a3eca8d3898
-   package/dist/glasskit-preset.css SHA-256: 9e84d98fb1af2240b7e5435e9f395f64ab5a7e990b42fdca5529138d7e099546
+/* @forbish/glasskit-preset 2.0.0
+   https://github.com/forbish/GlassKitPreset/releases/download/v2.0.0/glasskit-preset.css
+   dist/glasskit-preset.css SHA-256: 7cfa975743b410cf6809a85ef493f3c7b422b816909a9e86a0f0ab1561330d37
    Keep the licensed upstream build byte-identical inside its own cascade layer. */
 @layer fallback, glasskit-preset;
 /* prettier-ignore */
 @layer glasskit-preset {
-/* GlassKit 1.52.1 (74b412d8d565a1e569c1febebe6cfd2109aa58b5)
+/* GlassKit 1.52.1 (1caba24b3d083b46576f0231129963859ba75652)
 MIT License
 
 Copyright (c) 2026 Jungherz GmbH
@@ -1431,6 +1430,7 @@ SOFTWARE.
 
 .glass-card--glow::before {
   content: '';
+  pointer-events: none;
   position: absolute; top: 0; left: 10%; right: 10%; height: 1px;
   background: var(--gl-gloss-card);
   z-index: 1;
@@ -2145,6 +2145,64 @@ a.glass-btn { display: inline-flex; text-decoration: none; }
 /* Disabled like .glass-input. */
 .glass-select:disabled,
 .glass-textarea:disabled { opacity: 0.4; cursor: not-allowed; }
+
+/* Opt in only single-line dropdowns. Keep the system picker in forced colours. */
+@supports (appearance: base-select) and selector(select::picker(select)) {
+  @media (forced-colors: none) {
+    select.glass-select--popup:where(.glass-select:not([multiple], [size])),
+    select.glass-select--popup:where(.glass-select:not([multiple], [size]))::picker(select) {
+      appearance: base-select;
+    }
+    /* The field already draws its own chevron. */
+    select.glass-select--popup:where(.glass-select:not([multiple], [size]))::picker-icon { display: none; }
+    select.glass-select--popup:where(.glass-select:not([multiple], [size]))::picker(select) {
+      box-sizing: border-box;
+      margin-block: 6px;
+      min-inline-size: min(240px, 90vw);
+      max-inline-size: 90vw;
+      max-block-size: min(420px, 55dvh);
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
+      position-try-order: most-block-size;
+      padding: 5px;
+      border: 1px solid var(--gl-border-medium);
+      border-radius: var(--gl-radius-input);
+      background: var(--gl-color-bg-mid);
+      color: var(--gl-color-text);
+      box-shadow: var(--gl-shadow-card);
+      font: inherit;
+    }
+    select.glass-select--popup:where(.glass-select:not([multiple], [size])) option:not([hidden]) {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 11px 10px;
+      border-radius: 10px;
+      background: transparent;
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+    select.glass-select--popup:where(.glass-select:not([multiple], [size])) option:checked {
+      background: color-mix(in srgb, var(--gl-color-primary) 13%, transparent);
+    }
+    select.glass-select--popup:where(.glass-select:not([multiple], [size])) option:enabled:hover {
+      background: color-mix(in srgb, currentColor 10%, transparent);
+    }
+    select.glass-select--popup:where(.glass-select:not([multiple], [size])) option:focus-visible {
+      outline: 2px solid currentColor;
+      outline-offset: -2px;
+    }
+    select.glass-select--popup:where(.glass-select:not([multiple], [size])) option:disabled {
+      color: var(--gl-color-text-muted);
+      cursor: not-allowed;
+    }
+    select.glass-select--popup:where(.glass-select:not([multiple], [size])) option::checkmark {
+      order: 1;
+      margin-inline-start: auto;
+    }
+  }
+}
 
 
 /* ============================================================
@@ -9145,23 +9203,137 @@ SOFTWARE.
 */
 /* GlassKitPreset applies to opted-in GlassKit glow cards. */
 /* Inherit the nearest explicit theme, independently of the tuning scope. */
-:where([data-theme="light"]) { --glasskit-preset-dark: 0; }
-:where([data-theme="dark"]) { --glasskit-preset-dark: 1; }
+:where([data-theme="light"]) {
+  --glasskit-preset-dark: 0;
+  --glasskit-sun: inline;
+  --glasskit-moon: none;
+  --glasskit-switch-tint: rgb(255 176 32 / 26%);
+}
+:where([data-theme="dark"]) {
+  --glasskit-preset-dark: 1;
+  --glasskit-sun: none;
+  --glasskit-moon: inline;
+  --glasskit-switch-tint: rgb(107 61 190 / 30%);
+}
+
+.glass-pill.glasskit-theme-switch { --gl-pill-size: 44px; padding: 0; }
+
+.glass-card.glasskit-signature {
+  width: fit-content;
+  max-width: 100%;
+  padding: 0;
+  border-radius: 999px;
+  font-size: .9rem;
+  font-variant-numeric: tabular-nums;
+}
+.glasskit-signature > a {
+  display: flex;
+  align-items: center;
+  gap: .4rem;
+  min-height: 44px;
+  padding-inline: 1rem;
+  border-radius: inherit;
+  color: inherit;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+  font-weight: 600;
+}
+.glasskit-signature > a:focus-visible { outline: 2px solid currentColor; outline-offset: -4px; }
+.glasskit-signature > a:hover { text-decoration: underline; }
+.glasskit-signature > a > svg { flex: none; width: 1.25rem; height: 1.25rem; fill: currentColor; }
+@media (max-width: 24rem) {
+  .glasskit-signature > a { font-size: .8rem; padding-inline: .65rem; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .glasskit-signature > a:is(:hover, :focus-visible) > svg { animation: glasskit-nod .55s ease-in-out; }
+  .glasskit-signature > a:active > svg { scale: .9; }
+}
+@keyframes glasskit-nod {
+  30% { transform: rotate(-12deg); }
+  65% { transform: rotate(8deg); }
+}
+
+/* Keep the ring and its contrast edge inside clipped field wrappers. */
+@media (forced-colors: none) {
+  [data-glasskit-preset] .glass-input:not(.glass-input--error, [aria-invalid="true"]):focus {
+    border-color: transparent;
+    outline: var(--glasskit-preset-focus-width, 2px) solid var(--gl-focus-ring);
+    outline-offset: calc(-1 * var(--glasskit-preset-focus-width, 2px));
+    box-shadow: inset 0 0 0 var(--glasskit-preset-focus-width, 2px) white;
+    transition-property: background-color, color;
+  }
+}
+/* GlassKit's control-specific blur tokens follow the surface they sit on. */
+:where([data-glasskit-preset], [data-glasskit-preset] *):where(:not([data-surface="solid"], [data-surface="solid"] *)) {
+  --gl-blur: 10px !important;
+  --gl-blur-light: var(--gl-blur) !important;
+  --gl-blur-soft: var(--gl-blur) !important;
+  --gl-blur-heavy: var(--gl-blur) !important;
+}
+:where([data-glasskit-preset]) .glass-card :where(:not([data-surface="solid"], [data-surface="solid"] *)) {
+  --gl-blur: 2.5px !important;
+  --gl-blur-light: var(--gl-blur) !important;
+  --gl-blur-soft: var(--gl-blur) !important;
+  --gl-blur-heavy: var(--gl-blur) !important;
+}
+.glasskit-theme-switch.glass-pill svg {
+  width: 22px; height: 22px; fill: none;
+  stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round;
+}
+.glass-pill.glasskit-theme-switch {
+  background-color: var(--glasskit-switch-tint, rgb(255 176 32 / 26%));
+  border-color: var(--gl-border-medium);
+  box-shadow: var(--gl-shadow-btn), var(--gl-inset-strong);
+}
+.glasskit-theme-switch .sun { display: var(--glasskit-sun, inline); stroke: black; }
+.glasskit-theme-switch .moon { display: var(--glasskit-moon, none); stroke: white; }
+/* Keep keyboard focus visible at a clipped card edge and over dark tints. */
+[data-glasskit-preset] :is(.glass-pill, .glass-theme-toggle):focus-visible {
+  outline: var(--glasskit-preset-focus-width, 2px) solid var(--gl-focus-ring);
+  outline-offset: calc(-1 * var(--glasskit-preset-focus-width, 2px));
+  box-shadow: inset 0 0 0 calc(var(--glasskit-preset-focus-width, 2px) + 1px) white;
+  transition-property: background-color, color, transform;
+}
+@media (forced-colors: active) {
+  [data-glasskit-preset] :is(.glass-pill, .glass-theme-toggle):focus-visible {
+    outline-color: ButtonText;
+  }
+}
+@media (forced-colors: none) {
+  .glass-pill.glasskit-theme-switch:not(:hover) { background-image: var(--gl-gloss-droplet); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .glass-pill.glasskit-theme-switch { transition: none; transform: none; }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .glass-pill.glasskit-theme-switch { background-color: Canvas; }
+  .glasskit-theme-switch :is(.sun, .moon) { stroke: CanvasText; }
+}
+@media (forced-colors: active) {
+  .glasskit-theme-switch :is(.sun, .moon) { stroke: ButtonText; }
+}
 
 @supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+  [data-glasskit-preset] .glass-btn--secondary:where(:not([data-surface="solid"], [data-surface="solid"] *)) {
+    background-color: var(--glasskit-preset-tint, transparent);
+    background-image: var(--gl-gloss-droplet);
+    color: inherit;
+  }
+  :where([data-glasskit-preset]) :is(.glass-card--glow, .glass-select--popup):where(:not([data-surface="solid"], [data-surface="solid"] *)) {
+    --gl-card-glow-top: rgb(255 255 255 / calc(20% + (20% - 20%) * var(--glasskit-preset-dark, 0))) !important;
+    --gl-card-glow-mid: rgb(255 255 255 / calc(10% + (10% - 10%) * var(--glasskit-preset-dark, 0))) !important;
+    --gl-card-glow-low: rgb(255 255 255 / calc(5% + (5% - 5%) * var(--glasskit-preset-dark, 0))) !important;
+    --gl-card-glow-bottom: rgb(255 255 255 / calc(0% + (0% - 0%) * var(--glasskit-preset-dark, 0))) !important;
+  }
   :where([data-glasskit-preset]) .glass-card--glow:where(:not([data-surface="solid"], [data-surface="solid"] *)) {
-    --glasskit-preset-surface-blur: 10px;
-    --glasskit-preset-base-brightness: calc(1 - 0.33 * var(--glasskit-preset-dark, 0));
-    --glasskit-preset-contrast: calc(1 - 0.2 * var(--glasskit-preset-dark, 0));
-    --gl-card-glow-top: rgb(255 255 255 / calc(15% + (18% - 15%) * var(--glasskit-preset-dark, 0)));
-    --gl-card-glow-mid: rgb(255 255 255 / calc(9% + (12% - 9%) * var(--glasskit-preset-dark, 0)));
-    --gl-card-glow-low: rgb(255 255 255 / calc(4% + (7% - 4%) * var(--glasskit-preset-dark, 0)));
-    --gl-card-glow-bottom: rgb(255 255 255 / calc(0% + (3% - 0%) * var(--glasskit-preset-dark, 0)));
-    --gl-in-glass-white: 100%;
-    --gl-in-glass-shade: transparent;
-    --gl-card-glow-edge: inset 0 22px 30px -24px rgb(255 255 255 / 35%);
+    --glasskit-preset-surface-blur: 10px !important;
+    --glasskit-preset-base-brightness: calc(1 - 0.33 * var(--glasskit-preset-dark, 0)) !important;
+    --glasskit-preset-contrast: calc(1 - 0.2 * var(--glasskit-preset-dark, 0)) !important;
+    --gl-in-glass-white: 100% !important;
+    --gl-in-glass-shade: transparent !important;
+    --gl-card-glow-edge: inset 0 22px 30px -24px rgb(255 255 255 / 75%) !important;
     --glasskit-preset-filter: blur(var(--glasskit-preset-surface-blur)) contrast(var(--glasskit-preset-contrast))
-      brightness(calc(var(--glasskit-preset-base-brightness) * 1.2)) saturate(150%);
+      brightness(calc(var(--glasskit-preset-base-brightness) * 1.01)) saturate(200%) !important;
     -webkit-backdrop-filter: var(--gl-solid-backdrop, var(--glasskit-preset-filter));
     backdrop-filter: var(--gl-solid-backdrop, var(--glasskit-preset-filter));
     background-color: var(--glasskit-preset-tint, transparent);
@@ -9169,50 +9341,261 @@ SOFTWARE.
 
   /* The stock dark nested filter uses opacity(0) and has no brightness term. */
   :where([data-glasskit-preset]) .glass-card .glass-card--glow {
-    --glasskit-preset-base-brightness: 1;
-    --glasskit-preset-contrast: 1;
-    --gl-in-glass-white: 100%;
-    --gl-in-glass-shade: transparent;
+    --glasskit-preset-base-brightness: 1 !important;
+    --glasskit-preset-contrast: 1 !important;
+    --gl-in-glass-white: 100% !important;
+    --gl-in-glass-shade: transparent !important;
   }
 
   :where([data-glasskit-preset]) .glass-card .glass-card--glow:where(:not([data-surface="solid"], [data-surface="solid"] *)) {
-    --gl-in-glass-white: 50%;
-  }
-
-  :where([data-glasskit-preset]) .glass-card--glow:where([data-density="compact"], [data-density="compact"] *) {
-    --glasskit-preset-surface-blur: 5px;
+    --gl-in-glass-white: 50% !important;
   }
 
   :where([data-glasskit-preset]) .glass-card .glass-card--glow {
-    --glasskit-preset-surface-blur: 5px;
+    --glasskit-preset-surface-blur: 2.5px !important;
   }
+}
 
-  :where([data-glasskit-preset]) .glass-card .glass-card--glow:where([data-density="compact"], [data-density="compact"] *) {
-    --glasskit-preset-surface-blur: 2.5px;
-  }
-
-  @media (max-width: 640px) {
-    :where([data-glasskit-preset]) .glass-card--glow {
-      --glasskit-preset-surface-blur: 5px;
+/* The popup is in the top layer. Give it the nested material even on a standalone select. */
+@supports (appearance: base-select) and selector(select::picker(select)) and (color: color-mix(in srgb, red, blue)) and ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  @media (forced-colors: none) {
+    [data-glasskit-preset] select.glass-select--popup:where(.glass-select:not([multiple], [size], [data-surface="solid"], [data-surface="solid"] *))::picker(select) {
+      --glasskit-preset-filter: blur(2.5px) brightness(1.01) saturate(200%) !important;
+      -webkit-backdrop-filter: var(--glasskit-preset-filter);
+      backdrop-filter: var(--glasskit-preset-filter);
+      background: linear-gradient(var(--gl-card-glow-top), var(--gl-card-glow-mid) 25%, var(--gl-card-glow-low) 55%, var(--gl-card-glow-bottom)),
+        linear-gradient(var(--glasskit-preset-tint, transparent) 0 0) var(--gl-float-scrim);
+      box-shadow: var(--gl-shadow-card), var(--gl-inset-medium), 0 0 0 100vmax var(--gl-surface-overlay);
+      scrollbar-width: thin;
     }
-    :where([data-glasskit-preset]) .glass-card .glass-card--glow {
-      --glasskit-preset-surface-blur: 2.5px;
+    @media (prefers-reduced-transparency: reduce) {
+      [data-glasskit-preset] select.glass-select--popup::picker(select) {
+        background: var(--gl-color-bg-mid);
+        -webkit-backdrop-filter: none;
+        backdrop-filter: none;
+        box-shadow: none;
+      }
     }
   }
 }
 
-@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  :where([data-glasskit-preset]) .glass-card--glow {
-    background: var(--gl-color-bg-mid, Canvas);
-  }
-}
-
-@media (prefers-reduced-transparency: reduce), (forced-colors: active) {
-  :where([data-glasskit-preset]) .glass-card--glow {
+@supports not ((color: color-mix(in srgb, red, blue)) and ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)))) {
+  [data-glasskit-preset] .glass-card {
     background: var(--gl-color-bg-mid, Canvas);
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
   }
+}
+
+@supports not (color: color-mix(in srgb, red, blue)) {
+  [data-glasskit-preset] :is(.glass-pill, .glass-theme-toggle):focus-visible {
+    outline: 2px solid currentColor;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce), (forced-colors: active) {
+  [data-glasskit-preset] .glass-card {
+    box-shadow: none;
+  }
+  [data-glasskit-preset] .glass-card--glow::before {
+    display: none;
+  }
+  [data-glasskit-preset], :where([data-glasskit-preset]) .glass-card * {
+    --gl-blur: 0px !important;
+    --gl-blur-light: 0px !important;
+    --gl-blur-soft: 0px !important;
+    --gl-blur-heavy: 0px !important;
+  }
+  [data-glasskit-preset] .glass-btn--secondary,
+  :where([data-glasskit-preset]) :is(.glass-card--glow, .glass-pill.glasskit-theme-switch) {
+    background: var(--gl-color-bg-mid, Canvas);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+/* Optional controls */
+.glass-tab-bar.glasskit-tabs {
+  position: static;
+  height: auto;
+  z-index: auto;
+  background: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border: none;
+  border-bottom: 1px solid var(--gl-border-medium);
+  box-shadow: none;
+  justify-content: flex-start;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  padding: 0;
+  margin-bottom: 1rem;
+}
+.glasskit-tabs > [role=tab] {
+  flex: none;
+  padding: .65rem .55rem;
+  border-radius: .7rem .7rem 0 0;
+  font: inherit;
+  font-size: .9rem;
+  font-weight: 600;
+  color: inherit;
+}
+.glasskit-tabs > [role=tab]:hover { background: var(--gl-surface-2); }
+.glasskit-tabs > [aria-selected=true] {
+  background: var(--gl-surface-3);
+  box-shadow: inset 0 -3px var(--gl-focus-ring);
+}
+.glasskit-tabs > [role=tab]:focus-visible { outline: 2px solid var(--gl-focus-ring); outline-offset: -2px; }
+.glasskit-tabs > [hidden], [role=tabpanel][data-glasskit-panel][hidden] { display: none; }
+@media (forced-colors: none) {
+  .glasskit-scrollbar, .glass-tab-bar.glasskit-tabs {
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in srgb, var(--glasskit-scrollbar-thumb, currentColor) 65%, transparent) transparent;
+  }
+}
+
+.glass-btn.glasskit-colour { width: 7rem; color: inherit; border: 1px solid var(--gl-border-medium); padding: .4rem; gap: .4rem; }
+.glass-btn.glasskit-colour::after, .glasskit-colour-code::before {
+  content: "";
+  width: 1.25rem;
+  height: 1.25rem;
+  border-radius: 50%;
+  background: var(--chip);
+  border: 1px solid var(--gl-border-strong);
+  box-shadow: var(--gl-inset-medium);
+}
+dialog.glasskit-colour-dialog {
+  margin: auto;
+  color: var(--gl-color-text);
+  box-sizing: border-box;
+  padding: 1.25rem;
+  width: min(23rem, 92vw);
+  max-height: 92dvh;
+  overflow: auto;
+}
+dialog.glasskit-colour-dialog form { display: grid; gap: 1rem; }
+dialog.glasskit-colour-dialog h2 { margin: 0; }
+dialog.glasskit-colour-dialog label { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; }
+dialog.glasskit-colour-dialog span { margin-inline-start: auto; }
+.glasskit-colour-code input { flex: 1; width: 7rem; text-align: center; }
+dialog.glasskit-colour-dialog .glass-range { width: 100%; margin: 0; }
+dialog.glasskit-colour-dialog label:nth-of-type(2) { --gl-range-track-bg: linear-gradient(90deg, red, yellow, lime, cyan, blue, magenta, red) !important; }
+dialog.glasskit-colour-dialog label:nth-of-type(3) { --gl-range-track-bg: linear-gradient(90deg, grey, hsl(var(--hue) 100% 50%)) !important; }
+dialog.glasskit-colour-dialog label:nth-of-type(4) { --gl-range-track-bg: linear-gradient(90deg, black, hsl(var(--hue) var(--sat) 50%), white) !important; }
+dialog.glasskit-colour-dialog footer { margin: 0; display: flex; justify-content: flex-end; gap: .5rem; }
+dialog.glasskit-colour-dialog::backdrop { background: rgb(0 0 0 / 40%); }
+dialog.glasskit-colour-dialog .glass-btn {
+  color: inherit;
+  border: 1px solid var(--gl-border-medium);
+  box-shadow: var(--gl-shadow-btn), var(--gl-inset-strong);
+}
+dialog.glasskit-colour-dialog .glass-btn::before { pointer-events: none; }
+
+:is(.glasskit-sliders, .glasskit-colour-dialog) .glass-range::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: var(--gl-radius-full);
+  background: var(--gl-range-track-bg);
+  box-shadow: inset 0 0 0 1px var(--gl-range-track-border);
+}
+:is(.glasskit-sliders, .glasskit-colour-dialog) .glass-range::-webkit-slider-thumb {
+  width: 14px; height: 14px; margin-top: -4px;
+  background: var(--gl-toggle-thumb-bg);
+  border: none;
+  box-shadow: 0 2px 6px rgb(0 0 0 / 20%), var(--gl-inset-milk);
+}
+:is(.glasskit-sliders, .glasskit-colour-dialog) .glass-range::-moz-range-thumb {
+  width: 14px; height: 14px;
+  background: var(--gl-toggle-thumb-bg);
+  border: none;
+  box-shadow: 0 2px 6px rgb(0 0 0 / 20%), var(--gl-inset-milk);
+}
+@media (forced-colors: active) {
+  :is(.glasskit-sliders, .glasskit-colour-dialog) .glass-range::-webkit-slider-thumb { background: ButtonText; }
+  :is(.glasskit-sliders, .glasskit-colour-dialog) .glass-range::-moz-range-thumb { background: ButtonText; }
+}
+
+/* Native upload field. Keep the browser's localized action, filename and chooser. */
+[data-glasskit-preset] .glass-input[type="file"] {
+  min-inline-size: 0;
+  padding: 2px;
+  padding-inline-end: .75em;
+}
+[data-glasskit-preset] .glass-input[type="file"]:enabled { cursor: pointer; }
+[data-glasskit-preset] .glass-input[type="file"]::file-selector-button {
+  box-sizing: border-box;
+  block-size: 100%;
+  margin: 0;
+  margin-inline-end: .6em;
+  padding: 0 .75em;
+  font: inherit;
+  color: inherit;
+  cursor: inherit;
+  background: var(--gl-gloss-droplet) var(--glasskit-preset-tint, var(--gl-surface-2));
+  border: 1px solid var(--gl-border-medium);
+  border-radius: var(--gl-btn-radius-sm, var(--gl-radius-input));
+}
+[data-glasskit-preset] .glass-input[type="file"]:enabled:hover::file-selector-button {
+  background-color: var(--gl-surface-3);
+}
+[data-glasskit-preset] .glass-input[type="file"]:is([data-surface="solid"], [data-surface="solid"] *)::file-selector-button {
+  background: var(--gl-surface-2);
+}
+@media (prefers-reduced-transparency: reduce), (forced-colors: active) {
+  [data-glasskit-preset] .glass-input[type="file"]::file-selector-button {
+    background: var(--gl-surface-2);
+  }
+}
+
+:where([data-glasskit-preset], [data-glasskit-preset] *) {
+  --gl-radius-card: 20px !important;
+  --gl-radius-input: 20px !important;
+  --gl-btn-radius-sm: 20px !important;
+  --gl-radius-btn: 20px !important;
+  --gl-btn-height-sm: 36px !important;
+  --gl-btn-height: 36px !important;
+  --gl-control-height: 36px !important;
+  --gl-check-size: 18px !important;
+  --gl-font-size-sm: 15px !important;
+  --gl-font-size-base: 16px !important;
+  --gl-font-weight-medium: 400 !important;
+  --gl-space-sm: 20px !important;
+  --gl-space-md: 28px !important;
+  --gl-btn-padding-x-sm: 20px !important;
+}
+
+@media (forced-colors: none) {
+
+:where([data-glasskit-preset], [data-glasskit-preset] *):where(:not([data-surface="solid"], [data-surface="solid"] *)) {
+  --gl-border-medium: rgb(calc(255 * var(--glasskit-preset-dark, 0)) calc(255 * var(--glasskit-preset-dark, 0)) calc(255 * var(--glasskit-preset-dark, 0)) / 40%) !important;
+  --gl-gloss-card: linear-gradient(90deg, transparent, rgb(255 255 255 / 100%), transparent) !important;
+  --gl-inset-subtle: inset 0 1px 1px rgb(255 255 255 / 10%) !important;
+  --gl-shadow-focus: 0 0 0 2px var(--gl-focus-ring) !important;
+}
+
+:where([data-glasskit-preset], [data-glasskit-preset] *):where(:not([data-surface="solid"], [data-surface="solid"] *)):not(.glass-input--error:focus) {
+  --gl-focus-ring: #00618c !important;
+}
+[data-glasskit-preset] .glass-card { border-width: 0px; }
+@media (prefers-reduced-transparency: reduce) {
+
+:where([data-glasskit-preset], [data-glasskit-preset] *):not(:root) {
+  --gl-border-medium: inherit !important;
+  --gl-gloss-card: inherit !important;
+  --gl-inset-subtle: inherit !important;
+  --gl-shadow-focus: inherit !important;
+}
+
+:where([data-glasskit-preset], [data-glasskit-preset] *):not(:root):not(.glass-input--error:focus) {
+  --gl-focus-ring: inherit !important;
+}
+}
+}
+
+@media (prefers-reduced-motion: no-preference) {
+:where([data-glasskit-preset], [data-glasskit-preset] *) {
+  --gl-transition: all 250ms ease-in-out !important;
+  --gl-transition-fast: all 120ms ease-in-out !important;
+}
 }
 }
 
@@ -9225,30 +9608,29 @@ SOFTWARE.
 }
 :root {
   color-scheme: light;
-  --picker-surface: var(--solid);
-  --picker-frost: none;
   --edge: clamp(14px, 2vw, 28px);
   --right: max(var(--edge), env(safe-area-inset-right));
   --top: max(var(--edge), env(safe-area-inset-top));
-  --ink: #201a35;
+  --ink: #35200e;
   --muted: color-mix(in srgb, var(--ink) 85%, var(--accent));
-  --accent: #584290;
-  --primary: linear-gradient(150deg, #fff8ff, #c8b8f4);
+  --accent: #984200;
+  --action: #f79000;
+  --reset: #dc5432;
   --rim: #ffffffcf;
-  --line: #32255636;
+  --line: #65341044;
   --reflection: rgb(255 255 255 / 25%);
-  --solid: #eeedf8;
+  --solid: #fff3db;
   --tile: #ffffff69;
   /* Keep text contrast independent of whether the browser paints backdrop filters. */
-  --glasskit-preset-tint: rgb(250 247 255 / 17%);
+  --glasskit-preset-tint: rgb(255 195 74 / 21%);
   --readability: rgb(255 255 255 / 65%);
   --gl-shadow-card: 0 14px 40px var(--shadow);
   --gl-inset-strong: inset 0 1px var(--reflection);
   --gl-gloss-card: linear-gradient(90deg, transparent, var(--rim) 35%, transparent);
   --page: #efeae7;
   --sun: #8b540a;
-  --scrim: #eeedf840;
-  --shadow: #372c5d38;
+  --scrim: #fff3db40;
+  --shadow: #60340438;
   font:
     14px/1.35 -apple-system,
     BlinkMacSystemFont,
@@ -9261,19 +9643,20 @@ SOFTWARE.
 
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --ink: #f6f1fc;
-  --accent: #d5c2fa;
-  --primary: linear-gradient(150deg, #594578, #352650);
-  --rim: #e0d2ff4d;
-  --line: #e1d3ff38;
+  --ink: #fff6e4;
+  --accent: #ffc46a;
+  --action: #d97c00;
+  --reset: #ae3420;
+  --rim: #ffebc84d;
+  --line: #ffd89b45;
   --reflection: rgb(229 218 255 / 15%);
-  --solid: #261d3c;
-  --tile: rgb(96 88 124 / 24%);
-  --glasskit-preset-tint: rgb(24 17 43 / 18%);
+  --solid: #392312;
+  --tile: rgb(158 104 40 / 24%);
+  --glasskit-preset-tint: rgb(66 32 5 / 26%);
   --readability: rgb(0 0 0 / 60%);
   --page: #23272f;
   --sun: #eee0ff;
-  --scrim: #18112b55;
+  --scrim: #24160755;
   --shadow: #05031285;
 }
 * {
@@ -9314,32 +9697,42 @@ html.iphone-gallery {
 
 .signature {
   position: relative;
-  display: flex;
-  align-items: center;
-  gap: 6px;
+  width: fit-content;
+  max-width: calc(100% - 2 * var(--edge));
   margin: auto auto max(16px, env(safe-area-inset-bottom));
-  padding: 0 16px;
+  padding: 0;
   border-radius: 999px;
   color: var(--ink);
   font-variant-numeric: tabular-nums;
 }
 .signature a {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 44px;
+  padding-block: 0;
   color: inherit;
-  text-decoration: none;
-  font-weight: 600;
 }
-.signature a:hover {
-  text-decoration: underline;
-}
-.signature svg {
+.signature.glasskit-signature a svg {
   fill: currentColor;
   stroke: none;
 }
-
+.signature a:focus-visible {
+  outline-color: var(--accent);
+}
+@layer fallback {
+  .signature a {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding-inline: 12px;
+    min-height: 44px;
+    border-radius: inherit;
+  }
+  .signature svg {
+    fill: currentColor;
+  }
+  .signature a:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: -4px;
+  }
+}
 iframe {
   position: fixed;
   inset: 0;
@@ -9363,17 +9756,17 @@ select {
   cursor: pointer;
 }
 
-button:where(:not(.glass-card)),
+button:where(:not(.glass-card, .glass-pill)),
 select {
   background: var(--tile);
 }
-button:not(.pad):hover {
+button:not(.pad, .primary, #reset, #theme):hover {
   background: var(--solid);
 }
 button:active {
   transform: translateY(1px);
 }
-:focus-visible {
+:focus-visible:where(:not(.signature a)) {
   outline: 2px solid var(--accent);
   outline-offset: 3px;
 }
@@ -9391,37 +9784,14 @@ svg {
 
 /* Keep the gallery tint independent of the preset's edge lighting. */
 .glass-card.glass-card--glow {
-  --gl-in-glass-shade: var(--readability);
   --gl-color-bg-mid: var(--solid);
   border: 1px solid var(--rim);
-}
-@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) and
-  (color: color-mix(in srgb, white, transparent)) {
-  #panel {
-    --picker-surface:
-      linear-gradient(var(--readability) 0 0),
-      linear-gradient(
-        145deg,
-        var(--gl-card-glow-top, var(--solid)),
-        var(--gl-card-glow-mid, var(--solid)) 25%,
-        var(--gl-card-glow-low, var(--solid)) 55%,
-        var(--gl-card-glow-bottom, var(--solid))
-      ),
-      var(--glasskit-preset-tint);
-    --picker-frost: blur(calc(var(--glasskit-preset-surface-blur) / 2)) saturate(150%);
-  }
 }
 @supports not (color: color-mix(in srgb, white, transparent)) {
   .glass-card--glow {
     background: var(--solid);
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
-  }
-}
-@media (prefers-reduced-transparency: reduce), (forced-colors: active) {
-  #panel {
-    --picker-surface: var(--solid);
-    --picker-frost: none;
   }
 }
 
@@ -9443,7 +9813,7 @@ svg {
 #theme {
   color: var(--sun);
 }
-.toolbar button:hover,
+.toolbar button:not(#theme):hover,
 #close:hover {
   background: var(--solid);
 }
@@ -9471,11 +9841,11 @@ svg {
   padding: 18px;
   overflow: auto;
   overscroll-behavior: contain;
-  scrollbar-width: thin;
+  --glasskit-scrollbar-thumb: var(--accent);
   border-radius: 24px;
 }
 
-@media (max-width: 1000px) {
+@media (max-width: 1100px) {
   #panel {
     --signature-space: 58px;
   }
@@ -9529,55 +9899,18 @@ select:open + svg {
 }
 
 @supports (appearance: base-select) and selector(select::picker(select)) {
-  select,
-  select::picker(select) {
-    appearance: base-select;
-  }
-  select::picker-icon {
-    display: none;
-  }
-  select::picker(select) {
-    margin-block: 6px;
-    min-width: min(240px, 90vw);
-    max-height: min(420px, 55dvh);
-    overflow-y: auto;
-    scrollbar-width: thin;
-    padding: 5px;
-    border: 1px solid var(--rim);
-    border-radius: 15px;
-    background: var(--picker-surface);
-    color: var(--ink);
-    box-shadow:
-      var(--gl-shadow-card),
-      var(--gl-inset-strong),
-      var(--gl-card-glow-edge),
-      0 0 0 100vmax var(--scrim);
-    -webkit-backdrop-filter: var(--picker-frost);
-    backdrop-filter: var(--picker-frost);
+  select {
+    --gl-color-text: var(--ink);
+    --gl-float-scrim: var(--readability);
+    --gl-surface-overlay: var(--scrim);
+    background-image: none;
   }
   option {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    padding: 11px 10px;
-    border-radius: 10px;
     background: transparent;
-    font:
-      550 14px/1.35 system-ui,
-      sans-serif;
-    cursor: pointer;
   }
   option:checked {
     color: var(--muted);
     background: color-mix(in srgb, var(--accent) 13%, transparent);
-  }
-  option:is(:hover, :focus-visible) {
-    background: var(--tile);
-    outline-offset: -2px;
-  }
-  option::checkmark {
-    order: 1;
-    margin-left: auto;
   }
   .palette-stop::before {
     content: "";
@@ -10107,13 +10440,34 @@ footer button {
   gap: 5px;
   font-weight: 650;
 }
-.primary {
-  background: var(--primary);
-  border-color: var(--rim);
-  box-shadow: inset 0 1px var(--reflection);
+
+.primary,
+#reset {
+  --glasskit-preset-tint: color-mix(in srgb, var(--action) 38%, var(--solid) 62%);
+  color: var(--ink);
+  border-radius: 11px;
 }
-.primary:hover {
-  filter: brightness(1.08);
+#reset {
+  --glasskit-preset-tint: color-mix(in srgb, var(--reset) 30%, var(--solid) 70%);
+}
+.primary:enabled:hover,
+#reset:enabled:hover {
+  border-color: currentColor;
+}
+@layer fallback {
+  .primary,
+  #reset {
+    background-color: var(--glasskit-preset-tint);
+  }
+  .glass-pill {
+    background-color: var(--solid);
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .primary,
+  #reset {
+    background-color: var(--glasskit-preset-tint);
+  }
 }
 button:disabled {
   opacity: 0.55;

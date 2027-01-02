@@ -149,9 +149,9 @@ test("Pages keeps glass controls solid when the preset request fails", async (t)
     return route.abort();
   });
   await visit(page, "gradient-ribbons?theme=light");
-  for (const solid of ["rgb(238, 237, 248)", "rgb(38, 29, 60)"]) {
+  for (const solid of ["rgb(255, 243, 219)", "rgb(57, 35, 18)"]) {
     const colors = await page
-      .locator(".glass-card--glow")
+      .locator(".glass-card--glow:not(.primary, #reset), #theme")
       .evaluateAll((cards) => cards.map((card) => getComputedStyle(card).backgroundColor));
     assert.deepEqual(colors, Array(6).fill(solid));
     await page.click("#theme");
@@ -160,7 +160,15 @@ test("Pages keeps glass controls solid when the preset request fails", async (t)
 });
 
 test("GlassKitPreset scales the panel and nested picker and respects transparency preferences", async (t) => {
-  const page = await gallery(t, "gradient-ribbons?theme=light");
+  const page = await open(t);
+  const requests = [];
+  page.on("request", (request) => {
+    if (request.url().endsWith("/glasskit-preset.css")) requests.push(request.url());
+  });
+  await visit(page, "gradient-ribbons?theme=light");
+  const preset = page.locator('link[href$="/glasskit-preset.css"]');
+  assert.deepEqual(requests, [await preset.getAttribute("href")]);
+  assert.ok(await preset.evaluate((link) => link.sheet !== null));
   const filters = () =>
     page.evaluate(() => {
       const cards = [...document.querySelectorAll(".glass-card--glow")].map(
@@ -172,34 +180,36 @@ test("GlassKitPreset scales the panel and nested picker and respects transparenc
       ).backdropFilter;
       return { cards, picker };
     });
-  for (const [width, blur] of [
-    [800, 10],
-    [390, 5],
-  ]) {
+  for (const width of [800, 390]) {
     await page.setViewportSize({ width, height: 844 });
     const { cards, picker } = await filters();
-    assert.equal(cards.length, 6);
+    assert.equal(cards.length, 9);
     const signature = await page.locator(".signature").boundingBox();
     const panel = await page.locator("#panel").boundingBox();
     assert.ok(Math.abs(signature.x + signature.width / 2 - width / 2) < 1);
     assert.equal(844 - signature.y - signature.height, 16);
     assert.ok(signature.y >= panel.y + panel.height);
-    assert.equal(await page.getAttribute(".signature a", "href"), "https://github.com/forbish");
-    const tint = () => page.locator("#panel").evaluate((p) => getComputedStyle(p).backgroundColor);
-    assert.equal(await tint(), "rgba(250, 247, 255, 0.17)");
+    const link = page.locator(".signature a");
+    assert.equal(await link.getAttribute("href"), "https://github.com/forbish/dynamic-backgrounds");
+    assert.deepEqual(await link.boundingBox(), signature);
+    assert.match(await link.innerText(), /^forbish\/dynamic-backgrounds - v\d+\.\d+\.\d+$/);
+    const tint = (selector = "#panel") =>
+      page.locator(selector).evaluate((p) => getComputedStyle(p).backgroundColor);
+    assert.notEqual(await tint("#export"), await tint("#reset"));
+    assert.equal(await tint("#theme"), "rgba(255, 176, 32, 0.26)");
+    assert.equal(await tint(), "rgba(255, 195, 74, 0.21)");
     for (const filter of cards) {
-      assert.ok(filter.startsWith(`blur(${blur}px)`));
-      assert.ok(filter.includes("brightness(1.2) saturate(1.5)"));
+      assert.match(filter, /^blur\((10|2\.5)px\)/);
+      assert.ok(filter.includes("brightness(1.01) saturate(2)"));
     }
-    assert.ok(picker.startsWith(`blur(${blur / 2}px)`));
+    assert.ok(picker.startsWith("blur(2.5px)"));
     await page.click("#theme");
-    const dark = await page.locator("#panel").evaluate((panel) => {
-      const style = getComputedStyle(panel);
-      return [style.backgroundImage, style.backdropFilter];
-    });
-    assert.match(dark[0], /^linear-gradient\(rgba\(0, 0, 0, 0\.6\)/);
-    assert.ok(dark[1].includes("brightness(0.804)"));
-    assert.equal(await tint(), "rgba(24, 17, 43, 0.18)");
+    const dark = await page.locator("#panel").evaluate((panel) => getComputedStyle(panel).backdropFilter);
+    assert.ok(dark.startsWith("blur(10px)"));
+    assert.ok(dark.includes("brightness(0.6767) saturate(2)"));
+    assert.equal(await tint(), "rgba(66, 32, 5, 0.26)");
+    assert.equal(await tint("#theme"), "rgba(107, 61, 190, 0.3)");
+    assert.notEqual(await tint("#export"), await tint("#reset"));
     await page.click("#theme");
   }
   const session = await page.context().newCDPSession(page);

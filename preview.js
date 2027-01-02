@@ -368,6 +368,7 @@
     const box = document.createElement("div");
     box.className = "picker";
     const select = document.createElement("select");
+    select.className = "glass-select glass-select--popup";
     select.id = label.htmlFor = "control-" + key;
     for (const [value, text] of Object.entries(range.options)) {
       const option = new Option(text, value);
@@ -1012,8 +1013,7 @@
     if (
       event.key === "Escape" &&
       !panel.hidden &&
-      !dialog.open &&
-      !colours.open &&
+      !document.querySelector("dialog[open]") &&
       !(CSS.supports("selector(:open)") && panel.querySelector("select:open"))
     ) {
       setPanel(false);

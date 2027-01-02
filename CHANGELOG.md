@@ -4,6 +4,11 @@ This file tracks the gallery (`preview`). Each background has its own changelog.
 
 ## [Unreleased]
 
+## [1.2.5] - 2027-01-02
+
+- Use GlassKitPreset 2 with ivory and espresso surfaces and amber actions.
+- Link the whole gallery version pill to the repository and respect reduced motion for the GitHub icon.
+
 ## [1.2.4] - 2027-01-02
 
 - Extend the iPhone gallery wallpaper behind Safari’s bars and keep focused controls visible through rotation.
