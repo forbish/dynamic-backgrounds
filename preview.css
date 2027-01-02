@@ -9290,6 +9290,27 @@ body {
   min-height: 100dvh;
   margin: 0;
 }
+html.iphone-gallery {
+  height: 100%;
+  overflow: hidden;
+}
+.iphone-gallery body {
+  position: relative;
+  /* Leave 96px above and 128px below even while WebKit reports the previous orientation. */
+  height: calc(max(100lvh, var(--gallery-height, 0px)) + 224px);
+}
+.iphone-gallery body > iframe {
+  position: absolute;
+}
+.iphone-gallery #panel {
+  --signature-space: max(58px, var(--keyboard-inset, 0px));
+  width: min(358px, 100% - var(--right) - max(var(--edge), env(safe-area-inset-left)));
+}
+.iphone-gallery .signature {
+  position: fixed;
+  inset: auto 0 0;
+  width: max-content;
+}
 
 .signature {
   position: relative;
